@@ -10,6 +10,7 @@
  *    tools/decompile.py, with the names of symbols.txt.
  */
 #include "game.h"
+#include "game/japanese.h"
 
 /* Unused: an enemy's action run through tables that hold no code. */
 void unused_enemy_run_action(uint16_t object)
@@ -727,6 +728,7 @@ void enemy_hit_reaction(uint16_t object, uint16_t *p_step_handlers, uint32_t *p_
 
 	action = (((uint32_t)OBJECT(object)->action << 8u) | OBJECT(object)->action_step);
 	step = (uint8_t)action;
+	if (!japanese_far_knock(object, step))    /* (MOD: the Japanese set's actions 0D and 0E) */
 	switch ((int8_t)(uint8_t)((uint32_t)(action >> 8) << 1))
 	{
 	case 0:

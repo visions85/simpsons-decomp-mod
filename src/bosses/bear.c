@@ -10,6 +10,7 @@
  *    tools/decompile.py, with the names of symbols.txt.
  */
 #include "game.h"
+#include "game/japanese.h"
 
 /* Runs the bear, stage 5's boss: shows its gauge and runs its state */
 uint16_t bear(uint16_t object, uint16_t enemy_handlers)
@@ -673,7 +674,7 @@ void bear_walk(uint16_t object)
 		command = 0x7500u;
 		vector_queue_sound(command);
 		boulder_roll = (uint32_t)(uint8_t)((((uint32_t)rank << 1) << 1) << 1) * random_number;
-		if (boulder_roll >= 0x3000u)
+		if (boulder_roll >= (JAPANESE(BOSSES) ? 0x8000u : 0x3000u))    /* (MOD: the Japanese set's rarer boulder) */
 		{
 			leftover_y = bear_boulder_child_1_ADDRESS;
 			vitality = OBJECT(object)->vitality;
@@ -760,7 +761,8 @@ void bear_walk(uint16_t object)
 			state_wait = 0x800u;
 			animation_number = 0x81FAu;
 			stage_boss_set_state(object, state_wait, animation_number);
-			stage_boss_shield(object);
+			if (!JAPANESE(BOSSES))
+				stage_boss_shield(object);    /* (MOD: not the Japanese set's) */
 			bear_swipe(object, player);
 			return;
 		}
@@ -779,7 +781,8 @@ void bear_walk(uint16_t object)
 	}
 	object_2 = 0x7E63u;
 	attack_state = 0x11u;
-	attack_wait = bear_attack_delays_by_players[(int8_t)player_count - 1];
+	attack_wait = JAPANESE(BOSSES) ? game_japanese_byte(0x03DE63u + player_count)    /* (MOD: the Japanese set's) */
+		: bear_attack_delays_by_players[(int8_t)player_count - 1];
 	state_wait = ((uint32_t)attack_state << 8) | attack_wait;
 	animation_number = 0x8AFAu;
 	stage_boss_set_state(object, state_wait, animation_number);
@@ -909,7 +912,8 @@ void bear_attack_wait(uint16_t object, uint16_t object_2)
 	state_wait = 0x800u;
 	animation_number = 0x8100u;
 	stage_boss_set_state(object, state_wait, animation_number);
-	stage_boss_shield(object);
+	if (!JAPANESE(BOSSES))
+		stage_boss_shield(object);    /* (MOD: not the Japanese set's) */
 	bear_swipe(object, object_2);
 }
 
@@ -968,7 +972,7 @@ void bear_knocked_down(uint16_t object)
 	{
 		screen_shake_on = 1u;
 		screen_shake_kind = 1u;
-		if ((int8_t)rank <= 0xC)
+		if ((int8_t)rank <= (JAPANESE(BOSSES) ? 0xD : 0xC))    /* (MOD: the Japanese set's rank limits) */
 		{
 			if ((int8_t)random_number >= 0)
 			{
@@ -982,7 +986,7 @@ void bear_knocked_down(uint16_t object)
 		}
 		leftover_y = bear_boulder_child_1_ADDRESS;
 		vector_spawn_child(object, &ignored16, &ignored16_2, &ignored16_3, &landed);
-		if ((int8_t)rank <= 0x14)
+		if ((int8_t)rank <= (JAPANESE(BOSSES) ? 0x15 : 0x14))
 		{
 			if ((int8_t)random_number >= 0)
 			{
@@ -1012,7 +1016,7 @@ void bear_knocked_down(uint16_t object)
 		return;
 	leftover_y = bear_boulder_child_1_ADDRESS;
 	vector_spawn_child(object, &ignored16, &ignored16_2, &ignored16_3, &landed);
-	if ((int8_t)rank > 0xF)
+	if ((int8_t)rank > (JAPANESE(BOSSES) ? 0x11 : 0xF))
 	{
 		leftover_y = bear_boulder_child_1_ADDRESS;
 		vector_spawn_child(object, &ignored16, &ignored16_2, &ignored16_3, &landed);
@@ -1154,6 +1158,7 @@ void bear_changed(uint16_t object)
 /* Blinks out; then plays area_clear, marks the boss beaten and moves the stage on */
 void bear_defeated(uint16_t object)
 {
+	japanese_boss_points = 7;    /* (MOD: its points in the Japanese set, JAPANESE SCORES) */
 	uint32_t gone = 0;
 	uint16_t command = 0;
 

@@ -10,6 +10,7 @@
  *    tools/decompile.py, with the names of symbols.txt.
  */
 #include "game.h"
+#include "game/japanese.h"
 
 /* Runs the football player, stage 4's boss: shows its gauge and runs its state */
 void football_player(uint16_t object, uint16_t enemy_handlers)
@@ -305,10 +306,12 @@ void football_player_ready(uint16_t object)
 	}
 	attack_health = OBJECT(object)->football_player.attack_health;
 	vitality = OBJECT(object)->vitality;
-	if ((uint8_t)(attack_health - vitality) < 0xCu)
+	if ((uint8_t)(attack_health - vitality) < (JAPANESE(BOSSES) ? 8u : 0xCu))
 	{
 		player = 0x7DA5u;
-		next_wait = football_player_attack_delays_by_players[(int8_t)player_count - 1];
+		next_wait = JAPANESE(BOSSES) ? game_japanese_byte(0x03DDA5u + player_count)    /* (MOD: the Japanese set's, by the
+			players' number) */
+			: football_player_attack_delays_by_players[(int8_t)player_count - 1];
 		next_state = 0x14u;
 	}
 	else
@@ -695,10 +698,12 @@ void football_player_run(uint16_t object, uint16_t u)
 		}
 		attack_health = OBJECT(object)->football_player.attack_health;
 		vitality_3 = OBJECT(object)->vitality;
-		if ((uint8_t)(attack_health - vitality_3) < 0xCu)
+		if ((uint8_t)(attack_health - vitality_3) < (JAPANESE(BOSSES) ? 8u : 0xCu))
 		{
 			player = 0x7DA5u;
-			next_wait = football_player_attack_delays_by_players[(int8_t)player_count - 1];
+			next_wait = JAPANESE(BOSSES) ? game_japanese_byte(0x03DDA5u + player_count)    /* (MOD: the Japanese set's, by the
+			players' number) */
+			: football_player_attack_delays_by_players[(int8_t)player_count - 1];
 			next_state = 0x14u;
 		}
 		else
@@ -745,7 +750,8 @@ void football_player_start_tackle(uint16_t object, uint16_t u)
 	stage_boss_set_state(object, state_wait, animation_number);
 	OBJECT(object)->box_width = 0x1Cu;
 	OBJECT(object)->box_dx = 0x1C;
-	stage_boss_shield(object);
+	if (!JAPANESE(BOSSES))
+		stage_boss_shield(object);    /* (MOD: the Japanese set's tackle is not shielded) */
 	u = stage_boss_face_nearest_player(object);
 	OBJECT(object)->football_player.wrong_way = 0u;
 	if (1u == 0u)
@@ -804,10 +810,12 @@ void football_player_tackle(uint16_t object, uint16_t u)
 	}
 	attack_health = OBJECT(object)->football_player.attack_health;
 	vitality = OBJECT(object)->vitality;
-	if ((uint8_t)(attack_health - vitality) < 0xCu)
+	if ((uint8_t)(attack_health - vitality) < (JAPANESE(BOSSES) ? 8u : 0xCu))
 	{
 		u = 0x7DA5u;
-		next_wait = football_player_attack_delays_by_players[(int8_t)player_count - 1];
+		next_wait = JAPANESE(BOSSES) ? game_japanese_byte(0x03DDA5u + player_count)    /* (MOD: the Japanese set's, by the
+			players' number) */
+			: football_player_attack_delays_by_players[(int8_t)player_count - 1];
 		next_state = 0x14u;
 	}
 	else
@@ -916,10 +924,12 @@ void football_player_throwing(uint16_t object, uint16_t enemy_handlers)
 	}
 	attack_health = OBJECT(object)->football_player.attack_health;
 	vitality = OBJECT(object)->vitality;
-	if ((uint8_t)(attack_health - vitality) < 0xCu)
+	if ((uint8_t)(attack_health - vitality) < (JAPANESE(BOSSES) ? 8u : 0xCu))
 	{
 		player = 0x7DA5u;
-		next_wait = football_player_attack_delays_by_players[(int8_t)player_count - 1];
+		next_wait = JAPANESE(BOSSES) ? game_japanese_byte(0x03DDA5u + player_count)    /* (MOD: the Japanese set's, by the
+			players' number) */
+			: football_player_attack_delays_by_players[(int8_t)player_count - 1];
 		next_state = 0x14u;
 	}
 	else
@@ -990,10 +1000,12 @@ void football_player_charge(uint16_t object, uint16_t enemy_handlers)
 		}
 		attack_health = OBJECT(object)->football_player.attack_health;
 		vitality = OBJECT(object)->vitality;
-		if ((uint8_t)(attack_health - vitality) < 0xCu)
+		if ((uint8_t)(attack_health - vitality) < (JAPANESE(BOSSES) ? 8u : 0xCu))
 		{
 			enemy_handlers = 0x7DA5u;
-			next_wait = football_player_attack_delays_by_players[(int8_t)player_count - 1];
+			next_wait = JAPANESE(BOSSES) ? game_japanese_byte(0x03DDA5u + player_count)    /* (MOD: the Japanese set's, by the
+			players' number) */
+			: football_player_attack_delays_by_players[(int8_t)player_count - 1];
 			next_state = 0x14u;
 		}
 		else
@@ -1090,10 +1102,12 @@ void football_player_flinch(uint16_t object)
 	}
 	attack_health = OBJECT(object)->football_player.attack_health;
 	vitality = OBJECT(object)->vitality;
-	if ((uint8_t)(attack_health - vitality) < 0xCu)
+	if ((uint8_t)(attack_health - vitality) < (JAPANESE(BOSSES) ? 8u : 0xCu))
 	{
 		player = 0x7DA5u;
-		next_wait = football_player_attack_delays_by_players[(int8_t)player_count - 1];
+		next_wait = JAPANESE(BOSSES) ? game_japanese_byte(0x03DDA5u + player_count)    /* (MOD: the Japanese set's, by the
+			players' number) */
+			: football_player_attack_delays_by_players[(int8_t)player_count - 1];
 		next_state = 0x14u;
 	}
 	else
@@ -1152,6 +1166,7 @@ void football_player_knocked_out(uint16_t object)
 /* Blinks out; then plays area_clear, marks the boss beaten and moves the stage on */
 void football_player_defeated(uint16_t object)
 {
+	japanese_boss_points = 7;    /* (MOD: its points in the Japanese set, JAPANESE SCORES) */
 	uint32_t gone = 0;
 	uint16_t command = 0;
 	uint8_t old_stage_flag = 0;

@@ -10,6 +10,7 @@
  *    tools/decompile.py, with the names of symbols.txt.
  */
 #include "game.h"
+#include "game/japanese.h"
 
 /* When the object was hit this frame by an attack of kind 11 to 15 and is not reacting already: counts
    the hit for the player who hit an enemy, gives the hitter's player its points, and sends it to its
@@ -25,7 +26,7 @@ uint16_t object_take_special_hit(uint16_t object, uint16_t hitter)
 	if ((OBJECT(object)->flags & 0x20u) == 0u)
 		return hitter;
 	hit = OBJECT(object)->hit;
-	if (hit < 0x11 || hit > 0x15)
+	if (hit < 0x11 || hit > (JAPANESE(WEAPONS_IN_AIR) ? 0x16 : 0x15))    /* (MOD: the Japanese set's 16 too) */
 		return hitter;
 	state_2 = OBJECT(object)->state;
 	if ((int8_t)state_2 < 0)
@@ -336,6 +337,7 @@ void enemy_react_with_pits(uint16_t object)
 
 	action = (((uint32_t)OBJECT(object)->action << 8u) | OBJECT(object)->action_step);
 	action_step = (uint8_t)action;
+	if (!japanese_far_knock(object, action_step))    /* (MOD: the Japanese set's actions 0D and 0E) */
 	switch ((int8_t)(uint8_t)((uint32_t)(action >> 8) << 1))
 	{
 	case 0:
@@ -451,6 +453,7 @@ void enemy_react_with_walls(uint16_t object)
 
 	action = (((uint32_t)OBJECT(object)->action << 8u) | OBJECT(object)->action_step);
 	action_step = (uint8_t)action;
+	if (!japanese_far_knock(object, action_step))    /* (MOD: the Japanese set's actions 0D and 0E) */
 	switch ((int8_t)(uint8_t)((uint32_t)(action >> 8) << 1))
 	{
 	case 0:
@@ -1212,6 +1215,9 @@ uint32_t enemy_take_special_hit_or_fall(uint16_t object)
 		return left_caller;
 	case 6:
 		enemy_react_knocked_down(object);
+		return left_caller;
+	case 8:
+		japanese_react_knocked_far(object);    /* (MOD: the Japanese set's fifth reaction, its far knock) */
 		return left_caller;
 	}
 	unreachable();

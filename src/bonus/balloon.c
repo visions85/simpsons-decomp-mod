@@ -10,6 +10,7 @@
  *    tools/decompile.py, with the names of symbols.txt.
  */
 #include "game.h"
+#include "game/japanese.h"
 
 /* Runs bonus 1's contest by the scene's state: the players' portraits along the bottom, then the start,
    the blowing, the result and the flight of the balloons. */
@@ -2457,6 +2458,8 @@ uint32_t bonus_timer_tick(void)
    nothing calls). */
 void bonus_draw_timer(void)
 {
+	if (JAPANESE(BONUS_GAMES))
+		japanese_bonus_draw_timer();    /* (MOD: the Japanese set's: four big digits under TIME) */
 }
 
 /* Unused: would draw the bonus timer's 4 digits as sprites (kind 0E, animations B0-B9). */
@@ -2510,6 +2513,8 @@ void unused_bonus_draw_timer_digits(void)
    put. */
 void bonus_1_draw_sign(void)
 {
+	if (JAPANESE(BONUS_GAMES))
+		japanese_bonus_draw_sign();    /* (MOD: the Japanese set's sign, TIME) */
 }
 
 /* Unused: would put a kind 0E sign (animation 8F) at the given place. */
@@ -3397,6 +3402,8 @@ void bonus_reward_winners(uint16_t *p_d, uint32_t *p_carry)
 	uint8_t saved_state_offset = 0, boxes_to_check = 0;
 	uint8_t look_2 = 0, place_2 = 0, no_points = 0, boxes_left = 0;
 
+	if (JAPANESE(BONUS_GAMES))
+		return;    /* (MOD: the Japanese set gives the winners no life: its call reaches an RTS) */
 	saved_state_offset = d >> 8;
 	box = OBJECT_ADDRESS(14);
 	health_address = 0x49D2u;

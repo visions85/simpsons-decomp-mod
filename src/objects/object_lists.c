@@ -10,6 +10,7 @@
  *    tools/decompile.py, with the names of symbols.txt.
  */
 #include "game.h"
+#include "game/japanese.h"
 
 /* Runs the enemies' list by type through enemy_banks and their handlers, after sharing out the attackers
    per player, counting the enemies again (last frame's count kept) and those of them in play (no
@@ -558,6 +559,19 @@ void run_list_1_objects(uint16_t *p_list_1_handlers, uint32_t *p_left_caller)
 				break;
 			case 126:
 				list_1_handlers = krustyland_bear_update(object, state);
+				break;
+			case -86:
+			case -84:
+			case -82:
+			case -80:
+			case -78:
+			case -76:
+			case -74:
+			case -72:
+				/* (MOD: the Japanese set's types D5 to DC, its things to break open, its bomb, its food thrown out:
+				   in its banks, mirrored) */
+				if (japanese_features != 0u)
+					list_1_handlers = japanese_items_update(object, (uint8_t)(type >> 8), state, list_1_handlers, carry);
 				break;
 			case -70:
 				list_1_handlers = moe_spawner_update(object, state);

@@ -10,6 +10,7 @@
  *    tools/decompile.py, with the names of symbols.txt.
  */
 #include "game.h"
+#include "game/japanese.h"
 
 /* Bonus 2's introduction: starts its music (sound 8700). */
 void bonus_2_start_music(void)
@@ -774,6 +775,8 @@ uint16_t bonus_2_place_meter(uint16_t player)
    put. */
 void bonus_2_draw_sign(void)
 {
+	if (JAPANESE(BONUS_GAMES))
+		japanese_bonus_draw_sign();    /* (MOD: the Japanese set's sign, TIME) */
 }
 
 /* Unused: would put a kind 0E sign (animation 8F) at the given place. */

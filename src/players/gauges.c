@@ -10,6 +10,7 @@
  *    tools/decompile.py, with the names of symbols.txt.
  */
 #include "game.h"
+#include "game/japanese.h"
 
 /* Draws the top line while it is on: each player's score and quarter, and the credits unless free play */
 void gauges_draw(void)
@@ -130,6 +131,26 @@ void gauge_print_score(uint16_t gauge_player)
 	value = mem_read16(score);
 	score_tiles = GAUGE_PLAYER(gauge_player)->score_tiles;
 	place = score_tiles;
+	if (JAPANESE(SCORES))
+	{
+		/* (MOD: the Japanese set's: two zeros after the four digits, and no score a 0 alone, as its
+		   gauge_print_score prints them; two places to the left, to end where the four digits end in a World
+		   gauge, a quarter of the Japanese one's room) */
+		place -= 2u;
+		if (value == 0u)
+		{
+			for (int blank = 0; blank < 4; blank++, place++)
+			{
+				mem_write8(place - 0x2000u, 0u);
+				mem_write8(place, 0x10u);
+			}
+			print_bcd_byte(place, 0u);
+			return;
+		}
+		print_bcd_word(place, value);
+		unused_vector_print_hex_byte(place + 4u, 0u);
+		return;
+	}
 	print_bcd_word(place, value);
 }
 
@@ -262,10 +283,11 @@ uint16_t gauge_draw_health(uint16_t gauge_player)
 	uint8_t player_low_or_tiles_left = 0, player_high_or_steps = 0, division_low = 0, division_high = 0;
 	uint8_t health_value = 0, shown_step = 0, gauge_step = 0, step_delay = 0, steps_before = 0, tiles_before = 0;
 	uint16_t counters = 0, health = 0, scaled_health = 0, first_tile = 0, step_record = 0;
+	uint8_t bar_attribute = 0xC0u;    /* (MOD) */
 
 	counters = GAUGE_PLAYER(gauge_player)->counters;
 	gauge_counters = counters;
-	gauge_scale = 0x1Fu;
+	gauge_scale = JAPANESE(LIFE_OVER_FULL) ? 0x5Fu : 0x1Fu;    /* (MOD: the Japanese set's three bars, 78 of life) */
 	health = GAUGE_PLAYER(gauge_player)->health;
 	health_value = mem_read8(health);
 	target_step = health_value;
@@ -276,7 +298,8 @@ uint16_t gauge_draw_health(uint16_t gauge_player)
 		player_low_or_tiles_left = (uint8_t)gauge_player;
 		division_low = scaled_health;
 		division_high = scaled_health >> 8;
-		division_low = konami_divx((uint16_t)(((uint32_t)division_high << 8) | division_low), 0x28u);
+		division_low = konami_divx((uint16_t)(((uint32_t)division_high << 8) | division_low),
+			JAPANESE(LIFE_OVER_FULL) ? 0x78u : 0x28u);
 		target_step = division_low + 1u;
 		gauge_player = ((uint32_t)player_high_or_steps << 8) | player_low_or_tiles_left;
 	}
@@ -306,15 +329,31 @@ uint16_t gauge_draw_health(uint16_t gauge_player)
 	first_tile = GAUGE_PLAYER(gauge_player)->gauge_tiles;
 	gauge_tile = first_tile;
 	player_low_or_tiles_left = 4u;
+	if (JAPANESE(LIFE_OVER_FULL))
+	{
+		/* (MOD: as the Japanese set draws them, past a bar of 20 steps the next one over it, in another colour: the
+		   fixed layer's palette 1 (40), then 2 (80), where the first is palette 3 (C0)) */
+		bar_attribute = 0xC0u;
+		if (gauge_steps > 0x20u)
+		{
+			gauge_steps -= 0x20u;
+			bar_attribute = 0x40u;
+			if (gauge_steps > 0x20u)
+			{
+				gauge_steps -= 0x20u;
+				bar_attribute = 0x80u;
+			}
+		}
+	}
 	do
 	{
 		if (gauge_steps == 0u)
 		{
 			player_high_or_steps = gauge_steps;
 			mem_write8(gauge_tile, 0x8Du);
-			mem_write8(gauge_tile - 0x2000u, 0xC0u);
+			mem_write8(gauge_tile - 0x2000u, bar_attribute);
 			mem_write8(gauge_tile + 0x40u, 0x9Du);
-			mem_write8(gauge_tile - 0x1FC0u, 0xC0u);
+			mem_write8(gauge_tile - 0x1FC0u, bar_attribute);
 			gauge_steps = player_high_or_steps;
 		}
 		else
@@ -323,9 +362,9 @@ uint16_t gauge_draw_health(uint16_t gauge_player)
 			{
 				player_high_or_steps = gauge_steps;
 				mem_write8(gauge_tile, 0x85u);
-				mem_write8(gauge_tile - 0x2000u, 0xC0u);
+				mem_write8(gauge_tile - 0x2000u, bar_attribute);
 				mem_write8(gauge_tile + 0x40u, 0x95u);
-				mem_write8(gauge_tile - 0x1FC0u, 0xC0u);
+				mem_write8(gauge_tile - 0x1FC0u, bar_attribute);
 				gauge_steps = player_high_or_steps;
 			}
 			else
@@ -333,10 +372,10 @@ uint16_t gauge_draw_health(uint16_t gauge_player)
 				player_high_or_steps = gauge_steps;
 				step_record = gauge_step_tiles_ADDRESS + (int8_t)((uint32_t)gauge_steps << 1);
 				mem_write8(gauge_tile, GAUGE_STEP(step_record)->top);
-				mem_write8(gauge_tile - 0x2000u, 0xC0u);
+				mem_write8(gauge_tile - 0x2000u, bar_attribute);
 				bottom = GAUGE_STEP(step_record)->bottom;
 				mem_write8(gauge_tile + 0x40u, bottom);
-				mem_write8(gauge_tile - 0x1FC0u, 0xC0u);
+				mem_write8(gauge_tile - 0x1FC0u, bar_attribute);
 				gauge_steps = player_high_or_steps;
 			}
 			steps_before = gauge_steps;

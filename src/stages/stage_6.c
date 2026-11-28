@@ -10,6 +10,7 @@
  *    tools/decompile.py, with the names of symbols.txt.
  */
 #include "game.h"
+#include "game/japanese.h"
 
 /* Step 11, stage 6 (Dreamland), by step_phase */
 uint32_t step_stage_6(uint16_t u)
@@ -42,9 +43,15 @@ uint32_t step_stage_6(uint16_t u)
 		return left_caller;
 	case 12:
 		left_caller = 0u;
+		japanese_stage_6_count_reset();
 		return stage_6_exit(left_caller);
 	case 14:
 		left_caller = 0u;
+		if (JAPANESE(LIFE_BONUS) && !japanese_stage_6_counted())
+		{
+			japanese_stage_6_count();    /* (MOD: the Japanese set's step more, the stage's count of the life left) */
+			return left_caller;
+		}
 		stage_6_closing_scene(u);
 		return left_caller;
 	case 16:

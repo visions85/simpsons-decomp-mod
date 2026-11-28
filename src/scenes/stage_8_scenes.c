@@ -10,6 +10,7 @@
  *    tools/decompile.py, with the names of symbols.txt.
  */
 #include "game.h"
+#include "game/japanese.h"
 
 /* Stage 8's opening: stops the sound, loads its colours and clears the screen. */
 void stage_8_start_set_up(uint16_t *p_x, uint16_t *p_u)
@@ -948,7 +949,7 @@ void stage_8_end_reunion(uint16_t *p_object, uint16_t *p_u)
 				stander_y = stander_spot_y + 0x10u;
 				OBJECT(object)->y = stander_y;
 				old_stander_x = reunion_standing_x;
-				next_stander_x = old_stander_x - 0x20u;
+				next_stander_x = old_stander_x - (JAPANESE(ENDING_CAST) ? 0x18u : 0x20u);    /* (MOD: the Japanese set's) */
 				reunion_standing_x = next_stander_x;
 				OBJECT(object)->attributes = 0x40u;
 				OBJECT(object)->type = -0xC;
@@ -980,7 +981,7 @@ void stage_8_end_reunion(uint16_t *p_object, uint16_t *p_u)
 			extra_x = extra_spot_x + reunion_walker_x;
 			OBJECT(object)->x = extra_x;
 			extra_spot_y = io_read16(reunion_spot_y);
-			extra_y = extra_spot_y + 0x10u;
+			extra_y = extra_spot_y + (JAPANESE(ENDING_CAST) ? 8u : 0x10u);    /* (MOD: the Japanese set's) */
 			OBJECT(object)->y = extra_y;
 			old_extra_x = reunion_walker_x;
 			next_extra_x = old_extra_x - 0x20u;
@@ -1004,7 +1005,7 @@ void stage_8_end_reunion(uint16_t *p_object, uint16_t *p_u)
 		slow_extra_x = slow_spot_x - 0x180u;
 		OBJECT(object)->x = slow_extra_x;
 		slow_spot_y = io_read16(reunion_spot_y);
-		slow_extra_y = slow_spot_y + 0x10u;
+		slow_extra_y = slow_spot_y + (JAPANESE(ENDING_CAST) ? 8u : 0x10u);    /* (MOD: the Japanese set's) */
 		OBJECT(object)->y = slow_extra_y;
 		old_slow_offset = reunion_walker_stop_offset;
 		slow_stop_offset = old_slow_offset + 0x20u;
@@ -1033,6 +1034,12 @@ void stage_8_end_reunion(uint16_t *p_object, uint16_t *p_u)
 	spot_y = io_read16(reunion_spot_y);
 	OBJECT(OBJECT_ADDRESS(30))->y = spot_y;
 	OBJECT(OBJECT_ADDRESS(30))->type = -0xC;
+	if (JAPANESE(ENDING_CAST))
+	{
+		japanese_ending_cast();    /* (MOD: the Japanese set's seven more, from object 8) */
+		object = OBJECT_ADDRESS(15);
+		u_2 = 0x77CFu;
+	}
 	io_write16(scene_wait, 0x1C0u);
 	old_scene_state = io_read8(scene_state);
 	io_write8(scene_state, old_scene_state + 1u);
@@ -1085,6 +1092,8 @@ void stage_8_end_run_family(uint16_t *p_object, uint16_t *p_steps)
 		old_scene_state = io_read8(scene_state);
 		io_write8(scene_state, old_scene_state + 1u);
 	}
+	else if (JAPANESE(ENDING_CAST))
+		japanese_ending_run_family(&object, &steps);    /* (MOD: the Japanese set's, every one shown from object 8) */
 	else
 	{
 		object = OBJECT_ADDRESS(22);

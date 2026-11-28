@@ -10,6 +10,7 @@
  *    tools/decompile.py, with the names of symbols.txt.
  */
 #include "game.h"
+#include "game/japanese.h"
 
 /* The attract's high score table: puts its heading, then clears the objects' sprites and sets the page's
    time (192 frames). */
@@ -212,7 +213,7 @@ void high_scores_print_entries(uint16_t entry, uint16_t first_place)
 			initials_to_print = table_characters_left;
 			table_characters_left = initials_to_print - 1u;
 		} while (initials_to_print != 1u);
-		sprite_text_x = 0xE0u;
+		sprite_text_x = JAPANESE(SCORES) ? 0xECu : 0xE0u;    /* (MOD: the Japanese set's columns, its two zeros) */
 		table_characters_left = 4u;
 		score_at = entry;
 		entry_icon = score_at + 2u;
@@ -240,6 +241,17 @@ void high_scores_print_entries(uint16_t entry, uint16_t first_place)
 			table_characters_left = digits_left - 1u;
 		} while (digits_left != 1u);
 		sprite_text_x = 0x128u;
+		if (JAPANESE(SCORES))
+		{
+			/* (MOD: two zeros after the score, its icon before the initials, as the Japanese set prints them) */
+			for (int zero = 0; zero < 2; zero++)
+			{
+				letter_and_colour = 0x3000u;
+				sprite = print_sprite_letter(sprite, letter_and_colour);
+				sprite_text_x += 0x10u;
+			}
+			sprite_text_x = 0xA8u;
+		}
 		digits_low_then_icon = mem_read8(entry_icon);
 		icons = high_score_icons_ADDRESS;
 		sprite_high = sprite >> 8;
@@ -447,6 +459,16 @@ void high_scores_draw_background(void)
 	draw_layer_columns(layer_and_columns, &ignored16, &ignored16_2);
 	layer_and_columns = 0x126u;
 	draw_layer_columns(layer_and_columns, &ignored16, &u);
+	if (JAPANESE(SCORES))
+	{
+		/* (MOD: the Japanese set's map has none of the five red ovals behind the places' icons, layer A's tiles
+		   D9 to DD at columns 25 to 28 of rows 8 and 9, 11 and 12... : its icons stand before the initials, and
+		   its scores' two zeros where the ovals were) */
+		for (unsigned oval = 0; oval < 5u; oval++)
+			for (unsigned row = 8u + 3u * oval; row < 10u + 3u * oval; row++)
+				for (unsigned column = 25u; column <= 28u; column++)
+					mem_write8((uint16_t)(0x2800u + row * 0x40u + column), 0u);
+	}
 	io_write8(colour_bases_back_sprites_fixed, 0x13u);
 	io_write8(colour_bases_layers_a_b, 0x2Cu);
 	palette_request_kind = 3u;

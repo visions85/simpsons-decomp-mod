@@ -10,6 +10,7 @@
  *    tools/decompile.py, with the names of symbols.txt.
  */
 #include "game.h"
+#include "game/japanese.h"
 
 /* The wrestler beaten (state FD), by its step: a wait, then it blinks out. */
 void wrestler_beaten(uint16_t object, uint8_t d)
@@ -177,7 +178,7 @@ void wrestler_blink_out(uint16_t object, uint8_t d, uint32_t carry)
 	if (action_step_2 == 0x40u)
 	{
 		points = OBJECT(object)->points;
-		OBJECT(object)->points = points | 0x81u;
+		OBJECT(object)->points = points | (JAPANESE(SCORES) ? 0x86u : 0x81u);    /* (MOD, JAPANESE SCORES: the Japanese set's points for it, an entry of its longer table) */
 		OBJECT(object)->flags = 0u;
 		partner = OBJECT(object)->wrestler.partner;
 		partner_object = partner;
@@ -1024,7 +1025,8 @@ void wrestler_punch_wind_up(uint16_t object)
 	}
 	animation_number = 0x200u;
 	wrestler_set_animation(object, &animation_number, &carry);
-	OBJECT(object)->flags |= 4u;
+	if (!JAPANESE(BOSSES))
+		OBJECT(object)->flags |= 4u;    /* (MOD: the Japanese set's wind-up is not shielded) */
 	action = OBJECT(object)->action;
 	OBJECT(object)->action = action + 1u;
 }
@@ -1692,6 +1694,17 @@ void wrestler_approach(uint16_t object, uint16_t *p_object_2, uint32_t *p_carry)
 	chance_table = wrestler_quick_attack_chances_by_players_ADDRESS;
 	if (wrestler_quick_attack_chances_by_players[(int8_t)((uint8_t)(player_count - 1u))] <= random_number)
 	{
+		if (JAPANESE(BOSSES))
+		{
+			/* (MOD: the Japanese set's: back off whatever life it lost since, the life not kept) */
+			OBJECT(object)->state = 2u;
+			OBJECT(object)->action = 0u;
+			OBJECT(object)->action_step = 0x20u;
+			carry = 1u;
+			*p_object_2 = chance_table;
+			*p_carry = carry;
+			return;
+		}
 		last_health = OBJECT(object)->wrestler.last_health;
 		vitality = OBJECT(object)->vitality;
 		if ((uint8_t)(last_health - vitality) < 0xCu)
@@ -1705,15 +1718,22 @@ void wrestler_approach(uint16_t object, uint16_t *p_object_2, uint32_t *p_carry)
 			return;
 		}
 	}
-	vitality_2 = OBJECT(object)->vitality;
-	OBJECT(object)->wrestler.last_health = vitality_2;
+	if (!JAPANESE(BOSSES))
+	{
+		vitality_2 = OBJECT(object)->vitality;
+		OBJECT(object)->wrestler.last_health = vitality_2;
+	}
 	carry = wrestler_surrounded(object);
 	if (carry)
 	{
 		chance_table = wrestler_guard_chances_by_players_ADDRESS;
-		if (random_number < wrestler_guard_chances_by_players[(int8_t)((uint8_t)(player_count - 1u))])
+		if (JAPANESE(BOSSES))
+			attack_roll = random_number + (uint8_t)frame_count;    /* (MOD: the Japanese set's roll) */
+		if ((JAPANESE(BOSSES) ? attack_roll : random_number)
+			< wrestler_guard_chances_by_players[(int8_t)((uint8_t)(player_count - 1u))])
 		{
-			OBJECT(object)->flags |= 4u;
+			if (!JAPANESE(BOSSES))
+				OBJECT(object)->flags |= 4u;    /* (MOD: the Japanese set's guard is no shield) */
 			OBJECT(object)->action_step = 0x40u;
 			OBJECT(object)->state = 3u;
 			OBJECT(object)->action = 0u;
@@ -1727,8 +1747,17 @@ void wrestler_approach(uint16_t object, uint16_t *p_object_2, uint32_t *p_carry)
 		}
 	}
 	chance_table = wrestler_jump_chances_by_rank_ADDRESS;
-	jump_chance = wrestler_jump_chances_by_rank[rank >> 1];
-	attack_roll = random_number + (uint8_t)frame_count;
+	if (JAPANESE(BOSSES))
+	{
+		/* (MOD: the Japanese set's chance by the number of players, rolled twice the random number) */
+		jump_chance = wrestler_jump_chances_by_rank[(int8_t)((uint8_t)(player_count - 1u))];
+		attack_roll = random_number * 2u;
+	}
+	else
+	{
+		jump_chance = wrestler_jump_chances_by_rank[rank >> 1];
+		attack_roll = random_number + (uint8_t)frame_count;
+	}
 	if (jump_chance <= attack_roll)
 	{
 		OBJECT(object)->state = 2u;
@@ -1986,7 +2015,7 @@ uint16_t wrestler_stand(uint16_t object)
 
 	look_numbers = 0x100u;
 	wrestler_set_animation(object, &look_numbers, &carry);
-	OBJECT(object)->flags = (OBJECT(object)->flags | 0x40u) & ~4u;
+	OBJECT(object)->flags = (OBJECT(object)->flags | 0x40u) & (JAPANESE(BOSSES) ? 0xFFu : (uint8_t)~4u);
 	look_numbers &= 0xFFu;
 	box_end = wrestler_set_hit_box(object, look_numbers);
 	OBJECT(object)->state = 1u;

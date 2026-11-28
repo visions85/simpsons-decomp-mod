@@ -10,6 +10,7 @@
  *    tools/decompile.py, with the names of symbols.txt.
  */
 #include "game.h"
+#include "game/japanese.h"
 
 /* Two players teamed up, moving together: either one's jump starts the team jump, attack the team attack
    (moves 2 and 3) or a faster run that hits (moves 0 and 1); otherwise they walk by their joysticks,
@@ -260,7 +261,23 @@ void player_team_move(uint16_t player)
 							break;
 						if (L_0386E1)
 							break;
-						if ((frame_count & 0xFu) == 0u)
+						if (JAPANESE(PLAYER_MOVES))
+						{
+							/* MOD: the Japanese set's: a team that does not move at all (x, y, z) hits nothing; the hit
+							   spark's value the low byte of its first speed that is not 0 */
+							const bool moving = OBJECT(player)->x_speed != 0 || OBJECT(player)->y_speed != 0
+								|| OBJECT(player)->z_speed != 0;
+
+							z_low = (uint8_t)(OBJECT(player)->x_speed != 0 ? OBJECT(player)->x_speed
+								: OBJECT(player)->y_speed != 0 ? OBJECT(player)->y_speed : OBJECT(player)->z_speed);
+							if (moving && (frame_count & 0xFu) == 0u)
+							{
+								z_low = 0x11u;
+								OBJECT(player)->damage = 4u;
+								OBJECT(player)->attack = 0x11u;
+							}
+						}
+						else if ((frame_count & 0xFu) == 0u)
 						{
 							z_low = 0x11u;
 							OBJECT(player)->damage = 4u;
@@ -582,7 +599,7 @@ void player_stand(uint16_t y, uint16_t player)
 			return;
 		}
 		teamed = OBJECT(player)->player.teamed;
-		if (teamed != 0x20u)
+		if (teamed != (JAPANESE(PLAYER_MOVES) ? 0x18u : 0x20u))    /* (MOD: the Japanese set's 18 frames) */
 		{
 			teamed_2 = OBJECT(player)->player.teamed;
 			OBJECT(player)->player.teamed = teamed_2 + 1u;
@@ -1041,8 +1058,13 @@ void player_team_fall(uint16_t player)
 				bounce_z_speed = (int16_t)z_speed >> 1;
 				z_speed_high = (uint8_t)(bounce_z_speed >> 8);
 				z_speed_low = (uint8_t)bounce_z_speed;
-				if ((int8_t)z_speed_high >= -4)
+				if (JAPANESE(PLAYER_MOVES) ? (int8_t)z_speed_high > -4 : (int8_t)z_speed_high >= -4)
 				{
+					if (JAPANESE(PLAYER_MOVES))
+					{
+						OBJECT(player)->animation = 0xE4u;    /* (MOD: the Japanese set's landing; at FC it bounces) */
+						player_set_on_floor(player);
+					}
 					OBJECT(player)->z_speed = 0;
 					player_team_resume(player);
 					return;
@@ -1099,6 +1121,11 @@ void player_team_fall(uint16_t player)
 			OBJECT(teammate)->x_speed = 0;
 			OBJECT(player)->y_speed = 0;
 			OBJECT(teammate)->y_speed = 0;
+			if (JAPANESE(PLAYER_MOVES))
+			{
+				OBJECT(player)->damage = 0u;    /* (MOD: the Japanese set's: its hit taken away as the team splits) */
+				OBJECT(player)->attack = 0u;
+			}
 			player_take_touches(velocity, player);
 			return;
 		}
@@ -1448,6 +1475,21 @@ void player_start_throw(uint16_t y, uint16_t player, uint16_t d)
 	player_set_move_on_floor(y, player, d);
 }
 
+/* MOD (JAPANESE WEAPONS IN THE AIR): a swing as the Japanese set starts one, in its player_start_swing and
+   player_start_swing_6: a jump attack's fields 4E and 3C set, its hit kept in field 42, and its move started as
+   player_start_move starts one, so in the air the jump version of it, the weapon's hit kept (player_start_jump_attack).
+   The hit 0C (JAPANESE WEAPON DAMAGE) or 08, of kind 15: the Japanese set's far knock (enemies/japanese_far_knock.c) */
+static void japanese_swing(uint16_t player, uint8_t use_index)
+{
+	const uint16_t move_hit = JAPANESE(WEAPON_DAMAGE) ? 0xC15u : 0x815u;
+
+	OBJECT(player)->player.jump_attack = 1u;
+	OBJECT(player)->player.attack_started = 1u;
+	OBJECT(player)->player.state_timer = 0x3Cu;
+	OBJECT(player)->player.move_hit = move_hit;
+	player_start_move(move_hit, player, ((uint32_t)(uint8_t)(use_index + 4u) << 8) | (uint8_t)(use_index - 0x50u));
+}
+
 /* Starts swinging weapon 6, with its sound (6A). */
 void player_start_swing_6(uint16_t player, uint8_t use_index_2)
 {
@@ -1459,6 +1501,11 @@ void player_start_swing_6(uint16_t player, uint8_t use_index_2)
 	command = 0x6A00u;
 	vector_queue_sound(command);
 	use_index = saved_use_index;
+	if (JAPANESE(WEAPONS_IN_AIR))
+	{
+		japanese_swing(player, use_index);
+		return;
+	}
 	player_start_swing(player, use_index);
 }
 
@@ -1467,8 +1514,14 @@ void player_start_swing(uint16_t player, uint16_t d)
 {
 	uint16_t move_hit = 0;
 
+	if (JAPANESE(WEAPONS_IN_AIR))
+	{
+		vector_queue_sound(0x1E00u);    /* (MOD: its sound at its start, not at its hit frame: player_swing_7) */
+		japanese_swing(player, (uint8_t)d);
+		return;
+	}
 	OBJECT(player)->player.state_timer = 0x3Cu;
-	move_hit = 0x813u;
+	move_hit = JAPANESE(WEAPON_DAMAGE) ? 0xC13u : 0x813u;    /* (MOD: the Japanese set's 0C) */
 	d = ((uint32_t)(uint8_t)(d + 4u) << 8) | (uint8_t)(d - 0x50u);
 	player_set_move_with_hit(move_hit, player, d);
 }
@@ -1632,6 +1685,12 @@ void player_start_move(uint16_t move_hit, uint16_t player, uint16_t move_and_ani
 		player_set_move_with_hit(move_hit, player, move_and_animation);
 		return;
 	}
+	if (JAPANESE(WEAPONS_IN_AIR) && (uint8_t)OBJECT(player)->player.held != 0u)
+	{
+		player_start_jump_attack(player_z, player);    /* (MOD: with a thing held, its hit kept: the Japanese set's) */
+		player_set_air_move(move_hit, player, move_and_animation);
+		return;
+	}
 	move_hit = player_start_jump_attack(player_z, player);
 	player_set_air_move(move_hit, player, move_and_animation);
 }
@@ -1646,7 +1705,8 @@ uint16_t player_start_jump_attack(uint16_t z, uint16_t player)
 	uint16_t floor_z = 0, height_above_floor = 0, settings = 0, gravity_address = 0, gravity = 0, rise_address = 0, rise_speed = 0;
 
 	command = 0x3F20u;
-	player_play_voice(player, command);
+	if (!JAPANESE(WEAPONS_IN_AIR) || (uint8_t)OBJECT(player)->player.held == 0u)    /* (MOD: no shout with a thing held) */
+		player_play_voice(player, command);
 	player_z = z;
 	floor_z = OBJECT(player)->floor_z;
 	height_above_floor = player_z - floor_z;
@@ -1981,7 +2041,7 @@ void player_swing_7(uint16_t player)
 	uint8_t animation_flags = 0;
 
 	animation_flags = OBJECT(player)->animation_flags;
-	if ((animation_flags & 2u) != 0u)
+	if ((animation_flags & 2u) != 0u && !JAPANESE(WEAPONS_IN_AIR))    /* (MOD: the Japanese set's at its start) */
 	{
 		command = 0x1E00u;
 		vector_queue_sound(command);
@@ -3042,6 +3102,8 @@ void player_die(uint16_t player)
 	}
 	player_stop(player);
 	command = 0x1A00u;
+	if (JAPANESE(PLAYER_MOVES))
+		OBJECT(player)->flags = 0x80u;    /* (MOD: the Japanese set's: out of the hit checks at once) */
 	vector_queue_sound(command);
 	rank_time_step = 0u;
 	lives_address = io_read16(running_player_values);
@@ -3307,6 +3369,13 @@ void player_hold_pose(uint16_t kind, uint16_t player)
 	player_end_state(kind, player);
 }
 
+/* MOD: whether the Japanese set's way of lifting a heavy thing alone is on for this one: every one with JAPANESE
+   OBSTACLES, the strongbox (type D7, the boulder that takes working at) with STRONGBOX */
+static bool japanese_lift_alone(uint16_t held)
+{
+	return JAPANESE(OBSTACLES) || ((uint8_t)OBJECT(held)->type == 0xD7u && JAPANESE(STRONGBOX));
+}
+
 /* At a heavy object that takes two (strength FE): each attack works at it (its field 28 to 2), and after
    3 the player counts in 184D, where bank 1F lifts it once two have (state 2D); a direction or jump lets
    go. */
@@ -3326,6 +3395,26 @@ void player_work_heavy_object(uint16_t kind, uint16_t player)
 		return;
 	}
 	heavy_object_presses = OBJECT(player)->player.heavy_object_presses;
+	if (japanese_features != 0u && heavy_object_presses >= 3u && japanese_lift_alone(OBJECT(player)->player.held))
+	{
+		/* MOD (JAPANESE OBSTACLES, STRONGBOX): as the Japanese set has it, the presses go on counting and at C0 the
+		   player lifts it alone; a heavy thing of kind 05 (the heavy obstacles, the strongbox) counts the player
+		   twice, so at once */
+		if (heavy_object_presses == 0xC0u)
+		{
+			io_write8(heavy_object_workers, 2u);
+			player_take_touches(kind, player);
+			return;
+		}
+		if ((OBJECT(player)->player.controls_pressed & 0x10u) != 0u)
+			OBJECT(player)->player.heavy_object_presses = heavy_object_presses + 1u;
+		heavy_workers = io_read8(heavy_object_workers);
+		io_write8(heavy_object_workers, heavy_workers + 1u);
+		if (OBJECT(OBJECT(player)->player.held)->kind == 5u)
+			io_write8(heavy_object_workers, io_read8(heavy_object_workers) + 1u);
+		player_take_touches(kind, player);
+		return;
+	}
 	if ((int8_t)heavy_object_presses >= 3)
 	{
 		heavy_workers = io_read8(heavy_object_workers);

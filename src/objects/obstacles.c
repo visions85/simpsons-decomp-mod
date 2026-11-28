@@ -10,6 +10,7 @@
  *    tools/decompile.py, with the names of symbols.txt.
  */
 #include "game.h"
+#include "game/japanese.h"
 
 /* Runs the cemetery obstacle's breaking by its substep. */
 void cemetery_obstacle_broken_steps(uint16_t object, uint16_t *p_step_handlers, uint32_t *p_left_caller)
@@ -73,6 +74,17 @@ uint16_t cemetery_obstacle_break(uint16_t object)
 		OBJECT(object)->timer = 0x10u;
 		action_step = OBJECT(object)->action_step;
 		OBJECT(object)->action_step = action_step + 1u;
+		return floor_place;
+	}
+	if (JAPANESE(ATOMIC_BOMBS) && (holds_food & 1u) == 0u)
+	{
+		/* MOD: the Japanese set's: one its table marks F0 leaves a bomb of Smithers' (type E1, its field 30 A6: it
+		   lies until thrown) */
+		OBJECT(object)->parameter = 0xA6u;
+		OBJECT(object)->type = -0x1F;
+		OBJECT(object)->state = 0u;
+		OBJECT(object)->action = 0u;
+		OBJECT(object)->action_step = 0u;
 		return floor_place;
 	}
 	OBJECT(object)->z_speed = 0x800;
@@ -227,6 +239,19 @@ void heavy_obstacle_hit_steps(uint16_t object, uint16_t *p_action_handlers, uint
 	uint16_t action_handlers = 0;
 	uint8_t action = 0;
 
+	if (JAPANESE(ATOMIC_BOMBS) && OBJECT(object)->action < 3u)
+	{
+		/* MOD (JAPANESE ATOMIC BOMBS): the Japanese set's smash, a step more: the atomic bomb's explosion, its blast
+		   put out at the animation's mark */
+		*p_action_handlers = heavy_obstacle_hit_actions_ADDRESS;
+		if (OBJECT(object)->action == 0u)
+			japanese_obstacle_smash(object);
+		else if (OBJECT(object)->action == 1u)
+			japanese_obstacle_smash_blast(object);
+		else
+			obstacle_smash_end(object);
+		return;
+	}
 	for (;;)
 	{
 		action_handlers = heavy_obstacle_hit_actions_ADDRESS;
@@ -339,6 +364,11 @@ void timed_throwable_wait(uint16_t object)
 {
 	uint8_t timer = 0;
 
+	if (JAPANESE(ATOMIC_BOMBS) && (int8_t)OBJECT(object)->parameter < 0)
+	{
+		timed_throwable_idle();    /* (MOD: the Japanese set's, with field 30's bit 7 it lies until thrown) */
+		return;
+	}
 	timer = OBJECT(object)->timer;
 	OBJECT(object)->timer = timer - 1u;
 	if (timer != 1u)
@@ -385,8 +415,13 @@ void timed_throwable_fall(uint16_t object)
 	vector_queue_sound(command);
 	OBJECT(object)->x_speed = 0;
 	OBJECT(object)->flags = 0xC0u;
-	leftover_y = obstacle_smash_box_ADDRESS;
-	vector_set_hit_box(object);
+	if (JAPANESE(ATOMIC_BOMBS))
+		japanese_set_hit_box(object, 0x16u, 0x7AC8u);    /* (MOD: the Japanese set's, 02DAC8: strength 0C, not 08) */
+	else
+	{
+		leftover_y = obstacle_smash_box_ADDRESS;
+		vector_set_hit_box(object);
+	}
 	OBJECT(object)->kind = 0x9Cu;
 	OBJECT(object)->animation = 0x8Au;
 	state = OBJECT(object)->state;
@@ -691,7 +726,7 @@ uint16_t tossed_obstacle_held(uint16_t object)
 	state = OBJECT(holder)->state;
 	if ((int8_t)state < 0)
 	{
-		OBJECT(object)->state = 0xFFu;
+		OBJECT(object)->state = JAPANESE(OBSTACLES) ? 0xFDu : 0xFFu;    /* (MOD: the Japanese set's, it opens) */
 		OBJECT(object)->action = 0u;
 	}
 	return holder;

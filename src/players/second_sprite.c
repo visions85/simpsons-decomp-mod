@@ -10,6 +10,7 @@
  *    tools/decompile.py, with the names of symbols.txt.
  */
 #include "game.h"
+#include "game/japanese.h"
 
 /* Runs each player's second sprite; in the last story moves the players in state 2C on */
 uint16_t players_update_second_sprites(void)
@@ -167,7 +168,7 @@ void player_second_sprite_throw_fast(uint16_t object)
 	uint16_t damage = 0, x_speed = 0;
 
 	OBJECT(object + 0x60u)->flags = 0xC0u;
-	damage = 0x411u;
+	damage = JAPANESE(WEAPON_DAMAGE) ? 0xC11u : 0x411u;    /* (MOD: the Japanese set's harder shot) */
 	x_speed = 0xA00u;
 	player_second_sprite_throw(x_speed, object, damage);
 }
@@ -179,7 +180,7 @@ void player_second_sprite_throw_slow(uint16_t object)
 
 	OBJECT(object + 0x60u)->flags = 0xC8u;
 	damage = 0x811u;
-	x_speed = 0x300u;
+	x_speed = JAPANESE(WEAPON_DAMAGE) ? 0x600u : 0x300u;    /* (MOD: the Japanese set's, twice as fast) */
 	player_second_sprite_throw(x_speed, object, damage);
 }
 

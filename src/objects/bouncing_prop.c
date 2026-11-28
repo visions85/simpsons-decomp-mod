@@ -10,6 +10,7 @@
  *    tools/decompile.py, with the names of symbols.txt.
  */
 #include "game.h"
+#include "game/japanese.h"
 
 /* Marks the prop done (field 37) once the object in field 2A has gone. */
 uint16_t bouncing_prop_check_owner(uint16_t object, uint16_t owner)
@@ -192,7 +193,7 @@ void bouncing_prop_bounce_start(uint16_t object)
 		OBJECT(object)->action_step = 0u;
 		return;
 	}
-	OBJECT(object)->flags = 0x80u;
+	OBJECT(object)->flags = JAPANESE(OBSTACLES) ? 0x88u : 0x80u;    /* (MOD: the Japanese set's, with its shadow) */
 	OBJECT(object)->animation = 0x93u;
 	leftover_y = bouncing_prop_bounce_start_box_ADDRESS;
 	vector_set_hit_box(object);

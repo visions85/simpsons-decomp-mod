@@ -10,6 +10,7 @@
  *    tools/decompile.py, with the names of symbols.txt.
  */
 #include "game.h"
+#include "game/japanese.h"
 
 /* A stage step's first substep: the title card of the scene's stage, or none for the stories' scenes,
    the cemetery and the attract's demo. */
@@ -350,11 +351,16 @@ void stage_6_title_sound(void)
 }
 
 /* Puts the layers and the camera at x FFF0, y 0, queues job 1 (counted in direct page 5D, which the next
-   step waits for) and goes on. */
+   step waits for) and goes on. (MOD, JAPANESE LIFE REFILL: first gives each character in the game its whole life
+   again, one bar (28), as the Japanese set's refill_players_life does in each place this is called from) */
 void title_card_ready_screen(void)
 {
 	uint16_t job = 0, scroll_x = 0, scroll_y = 0;
 
+	if (JAPANESE(LIFE_REFILL))
+		for (unsigned character = 0; character < 4u; character++)
+			if (players_playing & (1u << character))
+				mem_write8((uint16_t)(0x49D2u + 8u * character), 0x28u);
 	scroll_x = 0xFFF0u;
 	vector_set_scroll_x(scroll_x);
 	scroll_y = 0u;

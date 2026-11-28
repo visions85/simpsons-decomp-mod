@@ -10,6 +10,7 @@
  *    tools/decompile.py, with the names of symbols.txt.
  */
 #include "game.h"
+#include "game/japanese.h"
 
 /* A goon of kind B6 that throws bombs (type 3B; stages 2, 3 and 4): set up, then the enemies' states. */
 uint32_t bomb_goon(uint16_t object, uint8_t state)
@@ -6410,7 +6411,7 @@ void cemetery_umbrella_goon_set_up(uint16_t object)
 	start_x = cemetery_umbrella_goon_xs[(int8_t)((uint8_t)((uint32_t)parameter << 1)) / 2];
 	OBJECT(object)->x = start_x;
 	umbrella_goon_set_up(object);
-	OBJECT(object)->flags = 0x88u;
+	OBJECT(object)->flags = JAPANESE(ENEMIES) ? 0xC8u : 0x88u;    /* (MOD: the Japanese set's) */
 	OBJECT(object)->floor_z = 0u;
 	OBJECT(object)->animation = 0xA1u;
 	OBJECT(object)->timer = 1u;
@@ -6435,9 +6436,29 @@ void cemetery_umbrella_goon_float_down(uint16_t object)
 	uint16_t z_speed = 0, falling_z_speed = 0;
 
 	z_speed = OBJECT(object)->z_speed;
-	falling_z_speed = z_speed - 0x10u;
-	OBJECT(object)->z_speed = falling_z_speed;
-	landed = vector_check_landing(object);
+	if (JAPANESE(ENEMIES))
+	{
+		/* (MOD: the Japanese set's: falls faster, at most FC00, and is down within 7 of its floor) */
+		falling_z_speed = z_speed - 0x60u;
+		OBJECT(object)->z_speed = falling_z_speed;
+		if ((int16_t)falling_z_speed >= 0)
+			return;
+		if ((uint8_t)(falling_z_speed >> 8) < 0xFCu)
+			OBJECT(object)->z_speed = (OBJECT(object)->z_speed & 0xFFu) | 0xFC00u;
+		if ((uint16_t)(OBJECT(object)->floor_z + 7u) < OBJECT(object)->z)
+			return;
+		OBJECT(object)->z_speed = 0;
+		OBJECT(object)->z = OBJECT(object)->floor_z;
+		OBJECT(object)->flags &= ~8u;
+		OBJECT(object)->animation_flags |= 0x80u;
+		landed = 1u;
+	}
+	else
+	{
+		falling_z_speed = z_speed - 0x10u;
+		OBJECT(object)->z_speed = falling_z_speed;
+		landed = vector_check_landing(object);
+	}
 	if (landed)
 	{
 		OBJECT(object)->flags = 0xC0u;

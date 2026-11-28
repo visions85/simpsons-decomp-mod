@@ -315,7 +315,9 @@ void simpsons_reset(void)
 
 void simpsons_set_lines(uint8_t data)
 {
-	simpsons_board.bank = data & 0x3F;
+	/* (MOD, visions85's branch mod: bit 6 kept, a bank of 40 on: the Japanese set's banks, mirrored, which its items
+	   run in (src/objects/japanese_items.c, game_assets_program_at). The World program never sets it) */
+	simpsons_board.bank = data & 0x7F;
 }
 
 int32_t simpsons_program_offset(uint16_t address)

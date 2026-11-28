@@ -10,6 +10,7 @@
  *    tools/decompile.py, with the names of symbols.txt.
  */
 #include "game.h"
+#include "game/japanese.h"
 
 /* Turns the enemy into a plain goon (kind 80, the goon's behaviour) lying on the ground, which then gets
    up and fights on. */
@@ -61,9 +62,20 @@ uint16_t enemy_hurt_start(uint16_t object, uint16_t hurt_step_table)
 		return animations;
 	}
 	OBJECT(object)->animation = HIT_ANIMATION(animations + (int8_t)reaction) | 0x80u;
-	OBJECT(object)->y_speed = 0;
-	OBJECT(object)->z_speed = 0x400;
-	OBJECT(object)->x_speed = -0x200;
+	if (JAPANESE(WEAPONS_IN_AIR) && reaction >= 0xDu)
+		OBJECT(object)->animation = japanese_far_knock_hit_animation(reaction) | 0x80u;    /* (MOD: the Japanese set's
+			table, which has its far knock's actions) */
+	if ((JAPANESE(ENEMIES) || JAPANESE(WEAPONS_IN_AIR)) && OBJECT(object)->action >= 0xDu)
+	{
+		OBJECT(object)->z_speed = 0x800;    /* (MOD: the Japanese set's, for actions 0D on) */
+		OBJECT(object)->x_speed = -0x600;
+	}
+	else
+	{
+		OBJECT(object)->y_speed = 0;
+		OBJECT(object)->z_speed = 0x400;
+		OBJECT(object)->x_speed = -0x200;
+	}
 	hit_by = OBJECT(object)->hit_by;
 	hitter = hit_by;
 	x_speed = OBJECT(hitter)->x_speed;

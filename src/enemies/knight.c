@@ -10,6 +10,7 @@
  *    tools/decompile.py, with the names of symbols.txt.
  */
 #include "game.h"
+#include "game/japanese.h"
 
 /* The knight beaten in its first form, by field 29: it falls and comes back as its fighting kind. */
 uint32_t knight_lose_first_form(uint16_t object, uint32_t left_caller)
@@ -70,6 +71,19 @@ void knight_fall(uint16_t object)
 		return;
 	leftover_y = knight_fall_child_ADDRESS;
 	vector_spawn_child(object, &ignored16_2, &ignored16_3, &ignored16, &landed);
+	if (JAPANESE(ENEMIES) && OBJECT(object)->carried != 0u)
+	{
+		/* MOD: the Japanese set's: landed while carried, it fights at once (its state 4, its fighting kind) */
+		target = OBJECT(object)->target;
+		vector_enemy_leave_side(object, target);
+		OBJECT(object)->state = 4u;
+		OBJECT(object)->action = 0u;
+		OBJECT(object)->action_step = 0u;
+		OBJECT(object)->parameter = 0u;
+		OBJECT(object)->knight.first_form = 0u;
+		OBJECT(object)->kind = OBJECT(object)->knight.fighting_kind;
+		return;
+	}
 	OBJECT(object)->animation = 0x88u;
 	action_step = OBJECT(object)->action_step;
 	OBJECT(object)->action_step = action_step + 1u;

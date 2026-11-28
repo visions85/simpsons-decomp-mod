@@ -10,6 +10,7 @@
  *    tools/decompile.py, with the names of symbols.txt.
  */
 #include "game.h"
+#include "game/japanese.h"
 
 /* Action 00: waits facing its target (longer with fewer players), then strikes (animation A4, hit box
    7BEE). */
@@ -2724,8 +2725,13 @@ uint16_t hat_goon_throw_release(uint16_t object, uint16_t hat)
 		OBJECT(object)->timer = 0u;
 		return hat;
 	}
-	OBJECT(object)->hat_goon_throw.hat = hat;
-	OBJECT(object)->timer = 0x30u;
+	if (JAPANESE(HAT_THROWERS))
+		OBJECT(object)->timer = 0x10u;    /* (MOD: the Japanese set's: the hat not kept, a wait of 10) */
+	else
+	{
+		OBJECT(object)->hat_goon_throw.hat = hat;
+		OBJECT(object)->timer = 0x30u;
+	}
 	action_step = OBJECT(object)->action_step;
 	OBJECT(object)->action_step = action_step + 1u;
 	return hat;
@@ -2740,7 +2746,7 @@ uint16_t hat_goon_throw_wait(uint16_t object)
 
 	hat = OBJECT(object)->hat_goon_throw.hat;
 	object_2 = hat;
-	if (OBJECT(object_2)->flags == 0u)
+	if (!JAPANESE(HAT_THROWERS) && OBJECT(object_2)->flags == 0u)    /* (MOD: the Japanese set's waits it out) */
 	{
 		OBJECT(object)->state = 2u;
 		OBJECT(object)->timer = 0u;

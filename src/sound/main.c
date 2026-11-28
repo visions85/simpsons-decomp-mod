@@ -1001,7 +1001,7 @@ void start_sound(uint8_t sound)
 		return;
 	}
 	z80_block(12);
-	if (sound >= 0x39u)
+	if (sound >= (japanese_sound_effects ? 0x3Du : 0x39u))    /* (MOD: the Japanese set's effects 39 to 3C too) */
 	{
 		z80_cycles(6);
 		return;
@@ -1049,7 +1049,8 @@ void start_sound(uint8_t sound)
 		z80_block(88);
 		channel_copy = lowest;
 		channel = channel_copy;
-		priority = effect_priorities[(uint16_t)(sound_2 - 1u)];
+		if (!japanese_sound_effect_start(sound_2, &priority, &handler))    /* (MOD: the Japanese set's 39 to 3C) */
+			priority = effect_priorities[(uint16_t)(sound_2 - 1u)];
 		if (priority < CHANNEL(channel)->priority)
 		{
 			z80_cycles(6);
@@ -1061,8 +1062,11 @@ void start_sound(uint8_t sound)
 		break;
 	}
 	z80_block(134);
-	sound_2 = (uint32_t)sound_2 << 1;
-	handler = TABLE16(effect_handlers, (uint16_t)(sound_2 - 2u));
+	if (!japanese_sound_effect_start(sound_2, &priority, &handler))    /* (MOD: the Japanese set's handlers) */
+	{
+		sound_2 = (uint32_t)sound_2 << 1;
+		handler = TABLE16(effect_handlers, (uint16_t)(sound_2 - 2u));
+	}
 	CHANNEL(channel)->handler = handler;
 	CHANNEL(channel)->volume = 0u;
 	sensitivity = 0u;
@@ -1693,6 +1697,8 @@ void run_channel(uint16_t channel)
 	channel = music_tick(channel);
 	z80_block(42);
 	jump_target = CHANNEL(channel)->handler;
+	if (japanese_sound_effect_run((uint16_t)jump_target, channel))    /* (MOD: the Japanese set's effects) */
+		return;
 	switch (jump_target)
 	{
 	case channel_idle_ADDRESS:

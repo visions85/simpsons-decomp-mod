@@ -10,6 +10,7 @@
  *    tools/decompile.py, with the names of symbols.txt.
  */
 #include "game.h"
+#include "game/japanese.h"
 
 /* Runs a fat goon that grabs: its start, then the enemies' shared fight by its step. */
 uint32_t fat_goon_grabber_update(uint16_t object, uint8_t state)
@@ -1986,9 +1987,19 @@ uint16_t goon_hat_update(uint16_t object, uint8_t state)
 		states = goon_hat_throw_start(object);
 		break;
 	case 2:
+		if (JAPANESE(HAT_THROWERS))
+		{
+			goon_hat_done();    /* (MOD: the Japanese set's hat flies on until it leaves the screen: no turn back) */
+			break;
+		}
 		goon_hat_turn_back(object);
 		break;
 	case 4:
+		if (JAPANESE(HAT_THROWERS))
+		{
+			goon_hat_done();
+			break;
+		}
 		states = goon_hat_return(object, states);
 		break;
 	case 6:
@@ -2021,7 +2032,7 @@ uint16_t goon_hat_update(uint16_t object, uint8_t state)
 		OBJECT(object)->attack = 0u;
 		return states;
 	}
-	OBJECT(object)->damage = 2u;
+	OBJECT(object)->damage = JAPANESE(HAT_THROWERS) ? 4u : 2u;    /* (MOD: the Japanese set's 4) */
 	OBJECT(object)->attack = 1u;
 	return states;
 }
@@ -2946,6 +2957,11 @@ void timed_throwable_update(uint16_t object, uint8_t state, uint16_t *p_states, 
 	uint16_t states = 0;
 	uint8_t state_3 = 0, state_4 = 0;
 
+	if (JAPANESE(ATOMIC_BOMBS) && OBJECT(object)->x >= 0x200u)
+	{
+		OBJECT(object)->flags = 0u;    /* (MOD: the Japanese set's, taken away past x 0200) */
+		return;
+	}
 	state_2 = (uint8_t)state;
 	states = timed_throwable_states_ADDRESS;
 	switch ((int8_t)(uint8_t)((uint32_t)state_2 << 1))
@@ -3146,6 +3162,9 @@ uint16_t tossed_obstacle_update(uint16_t object, uint8_t state)
 
 	state_2 = (uint8_t)state;
 	states = tossed_obstacle_states_ADDRESS;
+	if (state_2 == 0xFDu && JAPANESE(OBSTACLES))
+		states = japanese_carried_obstacle_open_steps(object);    /* (MOD: the Japanese set's state FD, it opens) */
+	else
 	switch ((int8_t)(uint8_t)((uint32_t)state_2 << 1))
 	{
 	case -18:
@@ -5549,6 +5568,8 @@ uint16_t moe_update(uint16_t object, uint8_t state)
    when hit it sinks at once. */
 void wandering_zombie_update(uint16_t object, uint8_t state)
 {
+	if (JAPANESE(ENEMIES))
+		return;    /* (MOD: the Japanese set's jump table sends it to a return: it never comes up) */
 	uint8_t state_2 = 0;
 	uint16_t ignored16 = 0;
 
@@ -6182,6 +6203,13 @@ uint32_t knight_update(uint16_t object, uint8_t state, uint32_t left_caller)
 	state_3 = OBJECT(object)->state;
 	if ((int8_t)state_3 >= 0)
 	{
+		if (JAPANESE(SCORES))
+		{
+			/* MOD: the Japanese set's: its points to the player of the one who hit it */
+			const uint16_t hitter = OBJECT(object)->hit_by;
+
+			OBJECT(object)->points = (uint8_t)((OBJECT(object)->points & 0x8Fu) | (OBJECT(hitter)->shadow_player & 0x70u));
+		}
 		leftover_y = knight_body_box_ADDRESS;
 		vector_set_hit_box(object);
 		command = 0x6300u;

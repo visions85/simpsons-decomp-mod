@@ -10,6 +10,8 @@
  *    tools/decompile.py, with the names of symbols.txt.
  */
 #include "game.h"
+#include "game/assets.h"
+#include "game/japanese.h"
 
 /* Sets up the item its spawn's state picks. */
 uint16_t item_start(uint16_t object)
@@ -111,6 +113,11 @@ void food_jump_out_bounce(uint16_t object)
 	{
 		OBJECT(object)->x_speed = 0;
 		OBJECT(object)->timer = 0x40u;
+		if (JAPANESE(OBSTACLES))
+		{
+			OBJECT(object)->y_speed = 0;    /* (MOD: the Japanese set's, it stops, and lies twice as long) */
+			OBJECT(object)->timer = 0x80u;
+		}
 		OBJECT(object)->state = 5u;
 		return;
 	}
@@ -178,6 +185,18 @@ uint16_t food_set_hit_kind(uint16_t object)
 	hit_kinds = food_hit_kinds_ADDRESS;
 	parameter = OBJECT(object)->parameter;
 	OBJECT(object)->attack = food_hit_kinds[(parameter & 0x7Fu) >> 1];
+	if ((japanese_features & (JAPANESE_ITEM_BOXES | JAPANESE_STRONGBOX | JAPANESE_FOOD_VALUES)) != 0u
+		&& (uint8_t)(((parameter & 0x7Fu) >> 1) - 0xAu) <= 1u)
+	{
+		/* MOD: the Japanese set's own foods 0A and 0B (out of its boxes, its strongbox) are food there: its kind of
+		   hit for them (F9; the World table has none) and a hit box (02E18F) */
+		uint32_t place = 0;
+
+		if (!game_assets_japanese_place("food_hit_kinds", &place, NULL))
+			place = 0x02FA8Cu;
+		OBJECT(object)->attack = game_japanese_byte(place + ((parameter & 0x7Fu) >> 1));
+		japanese_set_hit_box(object, 0x17u, 0x618Fu);
+	}
 	return hit_kinds;
 }
 

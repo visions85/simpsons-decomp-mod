@@ -10,6 +10,7 @@
  *    tools/decompile.py, with the names of symbols.txt.
  */
 #include "game.h"
+#include "game/japanese.h"
 
 /* The krusty balloon, stage 2's boss: checks its hits (krusty_balloon_check_hit), runs its state (field
    02: -3 beaten, -2 knocked up, -1 flinching, 0 coming in, 1 chasing, 2 attacking, 3 throwing, 4
@@ -499,7 +500,7 @@ void krusty_balloon_fall_and_land(uint16_t object)
 	if (landed == 0u)
 		return;
 	points = OBJECT(object)->points;
-	OBJECT(object)->points = points | 0x81u;
+	OBJECT(object)->points = points | (JAPANESE(SCORES) ? 0x86u : 0x81u);    /* (MOD, JAPANESE SCORES: the Japanese set's points for it, an entry of its longer table) */
 	command = 0u;
 	vector_queue_sound(command);
 	command = 0x6C00u;
@@ -1294,7 +1295,8 @@ void krusty_balloon_attack_start(uint16_t object)
 	}
 	animation_number = 0x200u;
 	krusty_balloon_set_animation(object, animation_number);
-	OBJECT(object)->flags |= 4u;
+	if (!JAPANESE(BOSSES))
+		OBJECT(object)->flags |= 4u;    /* (MOD: the Japanese set's wind-up is not shielded) */
 	step = OBJECT(object)->krusty_balloon.step;
 	OBJECT(object)->krusty_balloon.step = step + 1u;
 }
@@ -2033,7 +2035,8 @@ void krusty_balloon_check_over_target(uint16_t object, uint16_t *p_other_object,
 				x_distance = signed_x_difference >> 15 ? 0u - signed_x_difference : signed_x_difference;
 				distance_high = (uint8_t)(x_distance >> 8);
 				distance_low = (uint8_t)x_distance;
-				if ((int16_t)(((uint32_t)distance_high << 8) | distance_low) > 0x40 || (int16_t)(((uint32_t)distance_high << 8) | distance_low) < 0x10)
+				if ((int16_t)(((uint32_t)distance_high << 8) | distance_low) > (JAPANESE(BOSSES) ? 0x50 : 0x40)
+					|| (int16_t)(((uint32_t)distance_high << 8) | distance_low) < 0x10)    /* (MOD: the Japanese set's 50) */
 					chase_ended = 0u;
 				else
 				{
@@ -2060,15 +2063,19 @@ void krusty_balloon_check_over_target(uint16_t object, uint16_t *p_other_object,
 						other_object = krusty_balloon_quick_attack_chances_by_players_ADDRESS;
 						if (random_number < krusty_balloon_quick_attack_chances_by_players[(int8_t)((uint8_t)(player_count - 1u))])
 						{
-							vitality = OBJECT(object)->vitality;
-							OBJECT(object)->krusty_balloon.last_attack_health = vitality;
+							if (!JAPANESE(BOSSES))
+							{
+								vitality = OBJECT(object)->vitality;
+								OBJECT(object)->krusty_balloon.last_attack_health = vitality;
+							}
 							chase_ended = 1u;
 						}
 						else
 						{
 							last_attack_health = OBJECT(object)->krusty_balloon.last_attack_health;
 							vitality_2 = OBJECT(object)->vitality;
-							if ((uint8_t)(last_attack_health - vitality_2) >= 0xCu)
+							if (!JAPANESE(BOSSES) && (uint8_t)(last_attack_health - vitality_2) >= 0xCu)    /* (MOD: the
+								Japanese set's no longer attacks by the life lost since) */
 							{
 								vitality = OBJECT(object)->vitality;
 								OBJECT(object)->krusty_balloon.last_attack_health = vitality;
@@ -2135,9 +2142,9 @@ void krusty_balloon_aim(uint16_t object)
 	own_x = OBJECT(object)->x;
 	target_x = OBJECT(target_player)->x;
 	if ((int16_t)target_x < (int16_t)own_x)
-		side_offset = 0x40u;
+		side_offset = JAPANESE(BOSSES) ? 0x50u : 0x40u;    /* (MOD: the Japanese set's aim) */
 	else
-		side_offset = 0xC0u;
+		side_offset = JAPANESE(BOSSES) ? 0xB0u : 0xC0u;
 	aim_direction = side_offset;
 	aim_direction = vector_direction_to_offset(object, target_player, aim_direction);
 	OBJECT(object)->krusty_balloon.direction = ((aim_direction & ~0xFFu) | side_offset) >> 8;
@@ -2652,7 +2659,7 @@ void krusty_balloon_start_chase(uint16_t object)
 	krusty_balloon_set_animation(object, animation_number);
 	box_number = 0u;
 	krusty_balloon_set_hit_box(object, box_number);
-	OBJECT(object)->flags = (OBJECT(object)->flags | 0x40u) & ~4u;
+	OBJECT(object)->flags = (OBJECT(object)->flags | 0x40u) & (JAPANESE(BOSSES) ? 0xFFu : (uint8_t)~4u);
 	OBJECT(object)->state = 1u;
 	OBJECT(object)->krusty_balloon.step = 0u;
 	OBJECT(object)->krusty_balloon.squash_step = 0u;

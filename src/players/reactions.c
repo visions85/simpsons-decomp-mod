@@ -10,6 +10,7 @@
  *    tools/decompile.py, with the names of symbols.txt.
  */
 #include "game.h"
+#include "game/japanese.h"
 
 /* Every state's end: counts the blinking down after joining, takes what touched the player by its
    strength (a pickup, a weapon, a blow, or another player's offer of a team move, which teams the two up
@@ -217,6 +218,20 @@ void player_take_touches(uint16_t kind, uint16_t player)
 	case -12:
 	case -10:
 	case -8:
+		if (JAPANESE(FOOD_BY_BUTTON))
+		{
+			/* (MOD: as the Japanese set's player_eat_food_on_button: only with the attack button pressed, its own or
+			   its partner's in a team; else it goes on, the food left where it is) */
+			uint8_t pressed = OBJECT(player)->player.controls_pressed;
+
+			if ((int8_t)OBJECT(player)->player.teamed < 0)
+				pressed |= OBJECT(OBJECT(player)->player.partner)->player.controls_pressed;
+			if ((pressed & 0x10u) == 0u)
+			{
+				player_check_motion(player);
+				return;
+			}
+		}
 		player_eat_food(player);
 		return;
 	}
@@ -426,8 +441,8 @@ void player_eat_food(uint16_t player)
 	player_show_balloon(picked_up, player, balloon_value);
 	vitality_5 = OBJECT(player)->vitality;
 	vitality_2 = vitality_5 + pickup_vitality[(int8_t)((uint8_t)(food_kind + 7u))];
-	if (vitality_2 > 0x28u)
-		vitality_2 = 0x28u;
+	if (vitality_2 > (JAPANESE(LIFE_OVER_FULL) ? 0x78u : 0x28u))    /* (MOD: the Japanese set's cap, three bars) */
+		vitality_2 = JAPANESE(LIFE_OVER_FULL) ? 0x78u : 0x28u;
 	OBJECT(player)->vitality = vitality_2;
 	status = OBJECT(player)->player.status;
 	OBJECT(player)->player.status = status & ~1u;

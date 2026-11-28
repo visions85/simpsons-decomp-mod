@@ -10,6 +10,7 @@
  *    tools/decompile.py, with the names of symbols.txt.
  */
 #include "game.h"
+#include "game/japanese.h"
 
 /* Runs the name entry of the high scores by its state (3840): set up, the players typing their initials,
    a last wait, then the scores saved (carry when done). */
@@ -140,6 +141,19 @@ uint32_t name_entry_set_up(void)
 			sprite_text_x = score_x;
 			score_y = NAME_ENTRY_PLAYER(name_entry_player)->score_y;
 			sprite_text_y = score_y;
+			if (JAPANESE(SCORES))
+			{
+				/* (MOD: the score as the Japanese set prints it, its four digits and two zeros in the fixed layer's
+				   small figures, as its name_entry_set_up does: six tall ones would not keep in a World player's
+				   column, 72 wide. Under the column's SCORE: its row 14, its tiles' column) */
+				const uint16_t tiles_at = (uint16_t)(0x2000u + 14u * 0x40u + 14u + 9u * entry_player);
+
+				print_bcd_word(tiles_at, entry_score);
+				unused_vector_print_hex_byte((uint16_t)(tiles_at + 4u), 0u);
+				entry += 4u;
+				entry_player++;
+				continue;
+			}
 			entry_digit_state++;
 			score_digit = ((((uint8_t)(entry_score >> 8u) >> 1) >> 1) >> 1) >> 1;
 			digit = score_digit;

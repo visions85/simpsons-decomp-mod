@@ -10,17 +10,30 @@
  *    tools/decompile.py, with the names of symbols.txt.
  */
 #include "game.h"
+#include "game/japanese.h"
 
-/* Adds score_additions' entry B (BCD) to the score at X. */
+/* Adds score_additions' entry B (BCD) to the score at X. (MOD, JAPANESE SCORES: the Japanese set's table, its
+   eleven entries 0, 1, 2, 3, 5, 10, 20, 30, 50, 100 and 200, shown with two zeros after them, where the World one
+   has 0 and 1) */
 void add_score(uint16_t score, uint8_t addition)
 {
 	uint32_t carry = 0, half_carry = 0;
 	uint8_t addition_low = 0, high = 0, low_sum = 0;
 	uint16_t score_addition = 0;
 	uint8_t low = 0, score_low = 0, low_binary_sum = 0, low_digits = 0, score_high = 0, high_binary_sum = 0;
+	uint32_t japanese_table = 0;
 
 	score_addition = score_additions_ADDRESS + (int8_t)((uint32_t)addition << 1);
-	low = SCORE_ADDITION(score_addition)->low;
+	if (JAPANESE(SCORES) && japanese_twin_place(score_additions_ADDRESS, &japanese_table))
+	{
+		high = game_japanese_byte(japanese_table + (uint32_t)(int8_t)((uint32_t)addition << 1));
+		low = game_japanese_byte(japanese_table + (uint32_t)(int8_t)((uint32_t)addition << 1) + 1u);
+	}
+	else
+	{
+		low = SCORE_ADDITION(score_addition)->low;
+		high = SCORE_ADDITION(score_addition)->high;
+	}
 	addition_low = low;
 	score_low = mem_read8(score + 1u);
 	low_binary_sum = addition_low + score_low;
@@ -30,7 +43,6 @@ void add_score(uint16_t score, uint8_t addition)
 	low_digits = konami_daa(low_sum, half_carry, carry);
 	carry = konami_daa_carry(low_sum, half_carry, carry);
 	mem_write8(score + 1u, low_digits);
-	high = SCORE_ADDITION(score_addition)->high;
 	score_high = mem_read8(score);
 	high_binary_sum = high + score_high + carry;
 	half_carry = ((high ^ score_high ^ high_binary_sum) >> 4) & 1u;

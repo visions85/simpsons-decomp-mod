@@ -10,6 +10,7 @@
  *    tools/decompile.py, with the names of symbols.txt.
  */
 #include "game.h"
+#include "game/japanese.h"
 
 /* Runs one of stage 3's two bosses by its state */
 void stage_3_boss(uint16_t object)
@@ -684,6 +685,7 @@ void stage_3_boss_down(uint16_t object)
 /* Blinks out; the last of the two marks the bosses beaten and moves the stage on */
 void stage_3_boss_defeated(uint16_t object)
 {
+	japanese_boss_points = 5;    /* (MOD: its points in the Japanese set, JAPANESE SCORES) */
 	uint32_t gone = 0;
 	uint16_t command = 0, other_object = 0;
 	uint16_t partner = 0, stored_marker = 0;

@@ -1326,7 +1326,14 @@ _Static_assert(sizeof(struct sample) == 0x8, "struct sample has the size of the 
 _Static_assert(sizeof(struct effect_level) == 0x2, "struct effect_level has the size of the program ROM's records");
 _Static_assert(sizeof(struct channel) == 0x50, "struct channel has the size of the game's blocks");
 
-#define FM_PATCH(address) ((const struct fm_patch *)sound_rom_at(address))
+#define FM_PATCH(address) ((const struct fm_patch *)japanese_fm_patch(address))    /* (MOD: the Japanese set's patches too) */
+
+/* MOD (visions85's branch mod): the Japanese set's effects 39 to 3C (japanese_effects.c) */
+extern uint8_t japanese_sound_effects;
+void japanese_sound_effects_set(int on, const uint8_t patches[75], const uint8_t priorities[4]);
+const void *japanese_fm_patch(uint16_t address);
+int japanese_sound_effect_start(uint8_t sound, uint8_t *p_priority, uint16_t *p_handler);
+int japanese_sound_effect_run(uint16_t handler, uint16_t channel);
 #define PCM_PATCH(address) ((const struct pcm_patch *)sound_rom_at(address))
 #define SAMPLE(address) ((const struct sample *)sound_rom_at(address))
 #define EFFECT_LEVEL(address) ((const struct effect_level *)sound_rom_at(address))

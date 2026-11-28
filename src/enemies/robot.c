@@ -10,6 +10,7 @@
  *    tools/decompile.py, with the names of symbols.txt.
  */
 #include "game.h"
+#include "game/japanese.h"
 
 /* Sets a robot piece up, hidden, with its rise, wait, animation and direction from robot_pieces. */
 uint16_t robot_piece_setup(uint16_t object)
@@ -175,8 +176,10 @@ void robot_setup(uint16_t object)
 
 	setup = robot_object_setup_ADDRESS;
 	vector_object_setup(object, setup);
+	if (JAPANESE(ENEMIES))
+		OBJECT(object)->vitality = japanese_twin8(setup + 4u);    /* (MOD: the Japanese set's life, its setup's) */
 	if (player_count & 1u)
-		OBJECT(object)->vitality = 0x30u;
+		OBJECT(object)->vitality = JAPANESE(ENEMIES) ? 0x20u : 0x30u;    /* (and its 20 for an odd number of players) */
 	nearest_player = vector_choose_nearest_player(object);
 	vector_measure_target(object, nearest_player);
 	OBJECT(object)->robot.spare_count = 4u;

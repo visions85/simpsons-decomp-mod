@@ -29,6 +29,7 @@
 #include "game/support.h"
 
 #include "game/data.h"
+#include "game/assets.h"
 #include "simpsons/frame.h"
 #include "simpsons/machine.h"
 #include "simpsons/program.h"
@@ -225,6 +226,75 @@ static const char *load_tables(void)
 		*table->data = copy + before;
 	}
 	return NULL;
+}
+
+/* MOD (visions85's branch mod): a registry table's copy from the Japanese set's data, at 'japanese_place' (that set's
+   own registry's place for it), or 0 at the place of its piece of the same name (its twin,
+   game_assets_japanese_twin), made as load_tables makes the World one's, put in its place (on) or the World one's
+   back (off): for the Japanese features that take that set's values (game/japanese.h). 1, or 0 where that set has
+   no data there (the World one's kept) */
+#define JAPANESE_TABLES 64
+static struct
+{
+	const game_table *table;
+	const void *world, *japanese;
+} g_japanese_tables[JAPANESE_TABLES];
+static size_t g_japanese_table_count;
+
+int game_table_japanese(const char *name, uint32_t japanese_place, int on)
+{
+	const game_table *table = NULL;
+	size_t found = g_japanese_table_count;
+	uint32_t twin = japanese_place;
+
+	for (size_t index = 0; index < g_japanese_table_count; index++)
+		if (!strcmp(g_japanese_tables[index].table->name, name))
+			found = index;
+	if (found == g_japanese_table_count)
+	{
+		for (size_t index = 0; index < game_table_count && !table; index++)
+			if (game_tables[index].name && !strcmp(game_tables[index].name, name))
+				table = &game_tables[index];
+		if (!table || !*table->data || (!twin && !game_assets_japanese_twin(table->place, &twin))
+			|| !game_assets_japanese_at(twin) || g_japanese_table_count >= JAPANESE_TABLES)
+			return 0;
+		{
+			/* (what a table of the program reaches around its place, as load_tables keeps it: enough) */
+			const uint32_t before = TABLE_BEFORE - TABLE_BEFORE % table->element, length = before + 0x100u;
+			uint8_t *copy = calloc(length + 4u, 1u);
+
+			if (!copy)
+				return 0;
+			for (uint32_t offset = 0; offset < length; offset++)
+			{
+				const uint8_t *byte = twin + offset >= before ? game_assets_japanese_at(twin + offset - before) : NULL;
+
+				copy[offset] = byte ? *byte : 0u;
+			}
+			if (table->element > 1)
+				for (uint32_t first = 0; first + table->element <= length; first += table->element)
+					for (uint32_t low = first, high = first + table->element - 1u; low < high; low++, high--)
+					{
+						const uint8_t byte = copy[low];
+
+						copy[low] = copy[high];
+						copy[high] = byte;
+					}
+			g_japanese_tables[found].table = table;
+			g_japanese_tables[found].world = *table->data;
+			g_japanese_tables[found].japanese = copy + before;
+			g_japanese_table_count++;
+		}
+	}
+	*g_japanese_tables[found].table->data = on ? g_japanese_tables[found].japanese : g_japanese_tables[found].world;
+	if (on && getenv("SIMPSONS_JAPANESE_LOG"))
+	{
+		const uint8_t *world = g_japanese_tables[found].world, *japanese = g_japanese_tables[found].japanese;
+
+		fprintf(stderr, "japanese: table %s, its first bytes %02X %02X %02X %02X, World's %02X %02X %02X %02X\n", name,
+			japanese[0], japanese[1], japanese[2], japanese[3], world[0], world[1], world[2], world[3]);
+	}
+	return 1;
 }
 
 /* ---- what stops the program ---- */

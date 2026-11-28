@@ -10,6 +10,7 @@
  *    tools/decompile.py, with the names of symbols.txt.
  */
 #include "game.h"
+#include "game/japanese.h"
 
 /* Stage 8's first boss (type F6, kind 9C): steps its random number, starts its next phase with its
    health back to 80 when it falls to 48, and runs its state (bank_1d_states). */
@@ -439,7 +440,7 @@ void stage_8_boss_give_score(uint16_t boss)
 	uint8_t points = 0;
 
 	points = OBJECT(boss)->points;
-	OBJECT(boss)->points = points | 0x81u;
+	OBJECT(boss)->points = points | (JAPANESE(SCORES) ? 0x89u : 0x81u);    /* (MOD, JAPANESE SCORES: the Japanese set's points for it, an entry of its longer table) */
 }
 
 /* Carry when a player in the game is within F8 of it across and FA in depth, that player in U. */
@@ -1188,7 +1189,8 @@ void stage_8_boss_run_around(uint16_t boss, uint16_t enemy_handlers)
 		steps_2 = OBJECT(boss)->stage_8_boss.steps;
 		if ((steps_2 & 6u) != 0u)
 		{
-			bombs = (uint32_t)player_count << 1;
+			bombs = JAPANESE(BOSSES) ? player_count : (uint8_t)((uint32_t)player_count << 1);    /* (MOD: the Japanese
+				set's: a bomb a player) */
 			bombs_left = bombs;
 			bomb_count = (floor_cell & 0xFFu) | ((uint32_t)bombs << 8);
 			enemy_handlers = stage_8_boss_throw_bombs(boss, bomb_count);
@@ -1675,12 +1677,18 @@ void stage_8_boss_defeat_blast(uint16_t boss)
 		return;
 	}
 	if ((animation_bits & 2u) == 0u)
+	{
+		if (JAPANESE(SMITHERS_FRUIT))
+			japanese_smithers_fruit(boss);
 		return;
+	}
 	command = 0x6F00u;
 	vector_queue_sound(command);
 	OBJECT(boss)->damage = 0u;
 	OBJECT(boss)->attack = 5u;
 	OBJECT(boss)->flags = 0xC0u;
+	if (JAPANESE(SMITHERS_FRUIT))
+		japanese_smithers_fruit(boss);
 }
 
 /* Lies beaten until its timer runs out, then sends sound FD and goes on. */

@@ -10,6 +10,7 @@
  *    tools/decompile.py, with the names of symbols.txt.
  */
 #include "game.h"
+#include "game/japanese.h"
 
 /* When the enemy was hit by an attack (kinds 11-14) and is not going down: credits the player that hit
    it, takes it out of the hit checks into its hit reactions (state 4) and notes which way the hit pushes
@@ -28,7 +29,7 @@ void enemy_take_hit(uint16_t object, uint16_t *p_object_2, uint32_t *p_left_call
 	else
 	{
 		hit = OBJECT(object)->hit;
-		if (hit < 0x11 || hit > 0x14)
+		if (hit < 0x11 || hit > (JAPANESE(WEAPONS_IN_AIR) ? 0x15 : 0x14))    /* (MOD: the Japanese set's kind 15 too) */
 			left_caller = 1u;
 		else
 		{
@@ -52,6 +53,8 @@ void enemy_take_hit(uint16_t object, uint16_t *p_object_2, uint32_t *p_left_call
 				}
 				OBJECT(object)->flags = 0x80u;
 				OBJECT(object)->state = 4u;
+				if (JAPANESE(ENEMIES))
+					OBJECT(object)->z_speed = 0;    /* (MOD: the Japanese set's, its height speed stopped) */
 				attributes = OBJECT(object)->attributes;
 				OBJECT(object)->hit_from_behind = attributes & 0x40u;
 				hit_by_2 = OBJECT(object)->hit_by;
@@ -133,6 +136,9 @@ void enemy_check_hit(uint16_t object, uint16_t *p_reaction_handlers, uint32_t *p
 		case 6:
 			enemy_react_knocked_down(object);
 			break;
+		case 8:
+			japanese_react_knocked_far(object);    /* (MOD: the Japanese set's fifth reaction, its far knock) */
+			break;
 		}
 	}
 	*p_reaction_handlers = reaction_handlers;
@@ -161,7 +167,8 @@ void enemy_react_to_hit(uint16_t object)
 		return;
 	}
 	z_speed = OBJECT(object)->z_speed;
-	if (z_speed != 0u)
+	if (JAPANESE(ENEMIES) ? (OBJECT(object)->blocked & 0x40u) != 0u : z_speed != 0u)    /* (MOD: the Japanese set's test,
+		bit 6 of field 31) */
 	{
 		knock_turn = io_read8(knockdown_turn);
 		io_write8(knockdown_turn, knock_turn - 1u);

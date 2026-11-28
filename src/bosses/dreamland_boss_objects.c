@@ -10,6 +10,7 @@
  *    tools/decompile.py, with the names of symbols.txt.
  */
 #include "game.h"
+#include "game/japanese.h"
 
 /* Stops the ball that has hit something and bursts it with a sound. */
 void boss_ball_burst(uint16_t object)
@@ -108,7 +109,8 @@ uint16_t boss_ball_fly_out(uint16_t object, uint16_t target_player)
 	if (distance >= 0x20u)
 	{
 		z_speed = OBJECT(object)->z_speed;
-		raised_z_speed = z_speed + 0x40u;
+		raised_z_speed = z_speed + (JAPANESE(BOSSES) ? (random_number & 0x3Fu) : 0x40u);    /* (MOD: the Japanese
+			set's random part) */
 		OBJECT(object)->z_speed = raised_z_speed;
 	}
 	return target_player;

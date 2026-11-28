@@ -10,7 +10,8 @@
  *    license:BSD-3-Clause
  *    Usage: simpsons_headless [--frames N] [--hashes FILE] [--video-hashes FILE] [--sound-hashes FILE]
  *                             [--sound-wav FILE] [--script FILE] [--service] [--assets FOLDER]
- *                             [--dump FRAME ... --dump-dir DIR]
+ *                             [--dump FRAME ... --dump-dir DIR] [--video-dump FRAME ... --video-dir DIR]
+ *                             [--japanese LIST --japanese-assets FOLDER]
  *    The game (runtime/src/game.c: the program on the board, its own video and sound board) from its assets
  *    (--assets, assets/ by default); it opens no ROM. It runs with frame timing, as kref --timing frames does
  *    (simpsons/frame.h): the script is applied when each VBLANK starts, and the hashes are kref's ("FRAME HASH":
@@ -19,8 +20,16 @@
  *    sound the ports play (game_audio: stereo, 16 bits), as kref --sound-wav writes the reference's. --service
  *    holds the test switch from the start. --dump writes the board's memories at the end of those frames into
  *    --dump-dir's folder (FRAME_work_ram.bin, FRAME_palette.bin...), as kref --dump writes the reference's.
+ *    MOD (visions85's branch mod): --video-dump writes those frames' pictures into --video-dir's folder
+ *    (frame_FRAME.bmp, 24 bits), as kref --video-dump writes the reference's. --japanese turns on the Japanese set's features (game/japanese.h: names separated by
+ *    commas, or all) from the power-on, with that set's assets from --japanese-assets (simpsons2pj's, as its own
+ *    decompilation extracts them); the decompiled program only.
  */
 #include "game/game.h"
+#ifdef SIMPSONS_JAPANESE_FEATURES
+#include "game/assets.h"
+#include "game/japanese.h"
+#endif
 #include "simpsons/machine.h"
 #include "simpsons/program.h"
 #include "simpsons/script.h"
@@ -33,7 +42,8 @@
 #include <string.h>
 
 #define USAGE "Usage: simpsons_headless [--frames N] [--hashes FILE] [--video-hashes FILE] [--sound-hashes FILE]" \
-	" [--sound-wav FILE] [--script FILE] [--service] [--assets FOLDER] [--dump FRAME ... --dump-dir DIR]\n"
+	" [--sound-wav FILE] [--script FILE] [--service] [--assets FOLDER] [--dump FRAME ... --dump-dir DIR]" \
+	" [--video-dump FRAME ... --video-dir DIR] [--japanese LIST --japanese-assets FOLDER]\n"
 #define DUMPS_MAX 64
 
 static uint64_t g_frames = 600;
@@ -46,6 +56,42 @@ static FILE *g_sound_hashes;
 static simpsons_script *g_script;
 static FILE *g_wav;
 static uint32_t g_wav_bytes;
+static uint64_t g_pictures[DUMPS_MAX];    /* (MOD: --video-dump) */
+static int g_picture_count;
+static const char *g_picture_dir = ".";
+
+static void put_le(FILE *file, uint32_t value, int bytes);
+
+/* MOD: a frame's picture as a 24-bit BMP, its rows from the bottom up (--video-dump) */
+static void write_picture(uint64_t frame)
+{
+	char path[1024];
+	const uint32_t *pixels = game_frame()->pixels;
+	const uint32_t row_bytes = SIMPSONS_VIDEO_WIDTH * 3u, size = row_bytes * SIMPSONS_VIDEO_HEIGHT;
+	FILE *file;
+
+	snprintf(path, sizeof(path), "%s/frame_%" PRIu64 ".bmp", g_picture_dir, frame);
+	if (!(file = fopen(path, "wb")))
+	{
+		fprintf(stderr, "%s: cannot be written\n", path);
+		return;
+	}
+	fwrite("BM", 1, 2, file);
+	put_le(file, 54u + size, 4);
+	put_le(file, 0u, 4);
+	put_le(file, 54u, 4);
+	put_le(file, 40u, 4);
+	put_le(file, SIMPSONS_VIDEO_WIDTH, 4);
+	put_le(file, SIMPSONS_VIDEO_HEIGHT, 4);
+	put_le(file, 1u, 2);
+	put_le(file, 24u, 2);
+	for (int field = 0; field < 6; field++)
+		put_le(file, field == 1 ? size : 0u, 4);
+	for (int y = SIMPSONS_VIDEO_HEIGHT - 1; y >= 0; y--)
+		for (int x = 0; x < SIMPSONS_VIDEO_WIDTH; x++)
+			put_le(file, pixels[y * SIMPSONS_VIDEO_WIDTH + x] & 0xFFFFFFu, 3);
+	fclose(file);
+}
 
 static FILE *open_output(const char *path)
 {
@@ -166,6 +212,9 @@ static void frame_done(void)
 	for (int index = 0; index < g_dump_count; index++)
 		if (g_dumps[index] == number)
 			dump_memories(number);
+	for (int index = 0; index < g_picture_count; index++)
+		if (g_pictures[index] == number)
+			write_picture(number);
 	if (number >= g_frames)
 		finish();
 }
@@ -174,6 +223,11 @@ int main(int argc, char **argv)
 {
 	const char *assets = "assets", *script_path = NULL, *problem;
 	bool frames_given = false, service = false;
+#ifdef SIMPSONS_JAPANESE_FEATURES
+	const char *japanese_list = NULL, *japanese_assets = NULL;
+	bool japanese_differences = false;
+	uint32_t japanese_wanted = 0u;
+#endif
 
 	for (int index = 1; index < argc; index++)
 	{
@@ -209,6 +263,19 @@ int main(int argc, char **argv)
 				g_dumps[g_dump_count++] = strtoull(argv[++index], NULL, 10);
 		else if (!strcmp(argv[index], "--dump-dir") && has_value)
 			g_dump_dir = argv[++index];
+		else if (!strcmp(argv[index], "--video-dump") && has_value)
+			while (index + 1 < argc && argv[index + 1][0] != '-' && g_picture_count < DUMPS_MAX)
+				g_pictures[g_picture_count++] = strtoull(argv[++index], NULL, 10);
+		else if (!strcmp(argv[index], "--video-dir") && has_value)
+			g_picture_dir = argv[++index];
+#ifdef SIMPSONS_JAPANESE_FEATURES
+		else if (!strcmp(argv[index], "--japanese") && has_value)
+			japanese_list = argv[++index];
+		else if (!strcmp(argv[index], "--japanese-assets") && has_value)
+			japanese_assets = argv[++index];
+		else if (!strcmp(argv[index], "--japanese-differences"))
+			japanese_differences = true;    /* (a development aid: the two sets' pieces of the same name that differ) */
+#endif
 		else
 		{
 			fprintf(stderr, "%s", USAGE);
@@ -220,11 +287,43 @@ int main(int argc, char **argv)
 		fprintf(stderr, "The game's assets in %s cannot be read: %s\n", assets, problem);
 		return 1;
 	}
-	if ((problem = game_reset(service, g_video_hashes != NULL)) != NULL)
+#ifdef SIMPSONS_JAPANESE_FEATURES
+	if (japanese_list)
+	{
+		const char *bad;
+		const uint32_t features = japanese_features_named(japanese_list, &bad);
+
+		if (bad)
+		{
+			fprintf(stderr, "--japanese: no feature is named %s\n", bad);
+			return 1;
+		}
+		if (features && !japanese_assets)
+		{
+			fprintf(stderr, "--japanese needs the Japanese set's assets (--japanese-assets)\n");
+			return 1;
+		}
+		if (japanese_assets && (problem = game_assets_load_japanese(japanese_assets)) != NULL)
+		{
+			fprintf(stderr, "The Japanese set's assets in %s cannot be read: %s\n", japanese_assets, problem);
+			return 1;
+		}
+		if (japanese_differences)
+		{
+			game_assets_japanese_differences(stdout);
+			return 0;
+		}
+		japanese_wanted = features;
+	}
+#endif
+	if ((problem = game_reset(service, g_video_hashes != NULL || g_picture_count > 0)) != NULL)
 	{
 		fprintf(stderr, "The game does not start: %s\n", problem);
 		return 1;
 	}
+#ifdef SIMPSONS_JAPANESE_FEATURES
+	japanese_features_set(japanese_wanted);    /* (after the reset: its tables loaded, some taken from that set) */
+#endif
 	if (script_path)
 	{
 		char error[256];

@@ -10,6 +10,7 @@
  *    tools/decompile.py, with the names of symbols.txt.
  */
 #include "game.h"
+#include "game/japanese.h"
 
 /* Runs the HURRY UP: set up on its first frame, then by its step */
 uint16_t hurry_up(uint16_t object, uint16_t child_handlers)
@@ -29,10 +30,10 @@ uint16_t hurry_up(uint16_t object, uint16_t child_handlers)
 		OBJECT(object)->x_speed = 0;
 		OBJECT(object)->y_speed = 0;
 		OBJECT(object)->z_speed = 0;
-		OBJECT(object)->box_width = 0x24u;
-		OBJECT(object)->box_depth = 0x24u;
-		OBJECT(object)->box_height = 0x24u;
-		OBJECT(object)->box_dz = 0x24u;
+		OBJECT(object)->box_width = JAPANESE(ENEMIES) ? 0x30u : 0x24u;    /* (MOD: the Japanese set's 30) */
+		OBJECT(object)->box_depth = JAPANESE(ENEMIES) ? 0x30u : 0x24u;
+		OBJECT(object)->box_height = JAPANESE(ENEMIES) ? 0x30u : 0x24u;
+		OBJECT(object)->box_dz = JAPANESE(ENEMIES) ? 0x30u : 0x24u;
 		OBJECT(object)->hurry_up.time = 0x200u;
 		player_offset = (random_number & 3u) * 0xC0u;
 		player_object = player_offset + OBJECT_ADDRESS(0);

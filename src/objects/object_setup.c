@@ -10,10 +10,11 @@
  *    tools/decompile.py, with the names of symbols.txt.
  */
 #include "game.h"
+#include "game/japanese.h"
 
 /* Starts the object from a setup record: on and in the hit checks, its kind and animation (started
    again), its hit box, its life and its points, and its sprites' priority from the floor map where it
-   stands. */
+   stands. (MOD, JAPANESE SCORES: its points the Japanese set's same record's, an entry of its longer table) */
 void start_object_from_setup(uint16_t object, uint16_t setup)
 {
 	uint32_t negative = 0;
@@ -35,6 +36,8 @@ void start_object_from_setup(uint16_t object, uint16_t setup)
 	life = OBJECT_SETUP(setup)->life;
 	OBJECT(object)->vitality = life;
 	points = OBJECT_SETUP(setup)->points;
+	if (JAPANESE(SCORES))
+		points = japanese_twin8(setup + 5u);    /* (its last byte: a record's bytes are the other way round) */
 	OBJECT(object)->points = points & 0x7Fu;
 	attributes = OBJECT(object)->attributes;
 	setup_attributes = attributes & 0xCFu;

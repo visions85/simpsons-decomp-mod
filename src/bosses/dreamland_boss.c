@@ -10,6 +10,7 @@
  *    tools/decompile.py, with the names of symbols.txt.
  */
 #include "game.h"
+#include "game/japanese.h"
 
 /* Runs the step routine given, then checks the boss's hits and turns it back at the stage's edges. */
 void dreamland_boss_run_step(uint16_t object, uint8_t step)
@@ -1067,7 +1068,7 @@ void dreamland_boss_first_form_hit_start(uint16_t object)
 	hit_count = OBJECT(object)->dreamland_boss.hit_count;
 	OBJECT(object)->dreamland_boss.hit_count = hit_count - 1u;
 	hit_count_2 = OBJECT(object)->dreamland_boss.hit_count;
-	if ((hit_count_2 & 7u) == 0u)
+	if ((hit_count_2 & (JAPANESE(BOSSES) ? 3u : 7u)) == 0u)    /* (MOD: the Japanese set's every fourth hit) */
 	{
 		OBJECT(object)->dreamland_boss.keeps_acting = 0u;
 		OBJECT(object)->animation = 0x85u;

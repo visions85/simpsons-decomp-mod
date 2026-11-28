@@ -10,6 +10,7 @@
  *    tools/decompile.py, with the names of symbols.txt.
  */
 #include "game.h"
+#include "game/japanese.h"
 
 /* Runs stage 7's boss each frame: reacts to a hit, runs its state, keeps it inside its area, sends its
    helpers and draws its health gauge. */
@@ -284,7 +285,7 @@ void stage_7_boss_blink_out(uint16_t object, uint32_t carry)
 	command = 0x9600u;
 	vector_queue_sound(command);
 	points = OBJECT(object)->points;
-	OBJECT(object)->points = points | 0x81u;
+	OBJECT(object)->points = points | (JAPANESE(SCORES) ? 0x88u : 0x81u);    /* (MOD, JAPANESE SCORES: the Japanese set's points for it, an entry of its longer table) */
 	OBJECT(object)->flags = 0u;
 	boss_beaten = 1u;
 	step_phase++;
@@ -1068,7 +1069,8 @@ void stage_7_boss_wind_up(uint16_t object)
 	vector_queue_sound(command);
 	animation_number = 0x200u;
 	stage_7_boss_set_animation(object, animation_number);
-	OBJECT(object)->flags |= 4u;
+	if (!JAPANESE(BOSSES))
+		OBJECT(object)->flags |= 4u;    /* (MOD: the Japanese set's wind-up is not shielded) */
 	action = OBJECT(object)->action;
 	OBJECT(object)->action = action + 1u;
 }
@@ -1124,6 +1126,16 @@ void stage_7_boss_charge(uint16_t object)
 		action = OBJECT(object)->action;
 		action_index = action;
 		carry = (int8_t)action_index < 0;
+		if (JAPANESE(BOSSES) && !carry)
+		{
+			/* (MOD: the Japanese set's charge, its wind-up first, then this program's steps) */
+			if (action_index == 0u)
+			{
+				japanese_stage_7_boss_charge_wind_up(object);
+				return;
+			}
+			action_index--;
+		}
 		switch ((int8_t)(uint8_t)((uint32_t)action_index << 1))
 		{
 		case 0:
@@ -1553,6 +1565,11 @@ void stage_7_boss_check_hit(uint16_t object)
    it, charges (carry: it did either). */
 void stage_7_boss_approach(uint16_t object, uint16_t *p_object_2, uint32_t *p_action_started)
 {
+	if (JAPANESE(BOSSES))
+	{
+		japanese_stage_7_boss_approach(object, p_object_2, p_action_started);    /* (MOD) */
+		return;
+	}
 	uint32_t action_started = *p_action_started;
 	uint8_t charge_direction = 0;
 	uint16_t animation_number = 0, direction = 0, heading = 0, target = 0, wait = 0;

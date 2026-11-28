@@ -10,6 +10,7 @@
  *    tools/decompile.py, with the names of symbols.txt.
  */
 #include "game.h"
+#include "game/japanese.h"
 
 /* The bonuses: shows the READY sign for 160 frames, with its voice (3F32). */
 void bonus_show_ready(void)
@@ -373,6 +374,8 @@ void bonus_results_count_points(uint16_t *p_next_print_place, uint16_t *p_d, uin
 				d_2 = bonus_results_print_number(d_2);
 				players_done = (uint8_t)d_2;
 				look = OBJECT(box)->bonus_results.look;
+				if (JAPANESE(BONUS_GAMES))
+					japanese_bonus_point(box);    /* (MOD: each point into its player's score, as the Japanese set's) */
 			}
 			next_print_place = results_print_place + 9u;
 			results_print_place = next_print_place;
@@ -386,6 +389,8 @@ void bonus_results_count_points(uint16_t *p_next_print_place, uint16_t *p_d, uin
 		bonus_results_read_places();
 		if (players_done == 4u)
 		{
+			if (JAPANESE(BONUS_GAMES))
+				japanese_bonus_time_points();    /* (MOD: and the time left to the winner's) */
 			io_write16(bonus_results_state, 0u);
 			results_done = 1u;
 			d_2 = 0xFF00u;

@@ -66,6 +66,33 @@ const char *game_assets_load(const char *folder);
 const uint8_t *game_assets_program_at(uint32_t place);
 const uint8_t *game_assets_sound_at(uint32_t place);
 
+/* MOD (visions85's branch mod): the Japanese set's 053248 program data (its own assets' data/, MAME's simpsons2pj's,
+   extracted by its own decompilation), kept beside the World set's and apart from it, for the World program's
+   Japanese features (game/japanese.h): NULL, or what is wrong; then its byte at its own place, or NULL
+   where it gives none; and whether it is loaded. The World program's own data is not touched */
+const char *game_assets_load_japanese(const char *folder);
+const uint8_t *game_assets_japanese_at(uint32_t place);
+int game_assets_japanese_loaded(void);
+
+/* MOD: the Japanese set's place of the same piece of data as the World set's at 'world_place' (the piece both sets'
+   layout.txt name alike: 9,967 of them, 6,172 at the same place), the same offset into it: 1, or 0 where the World set
+   has no piece there, the Japanese set none of its name, or a shorter one */
+int game_assets_japanese_twin(uint32_t world_place, uint32_t *japanese_place);
+
+/* MOD (a development aid): each piece both sets name alike whose bytes differ, and how ('other lengths' where theirs
+   do), into 'output' (FILE *) */
+void game_assets_japanese_differences(void *output);
+
+/* MOD: the place (and length, if asked) of the Japanese set's piece of that name: 1, or 0 where it has none */
+int game_assets_japanese_place(const char *name, uint32_t *place, uint32_t *length);
+
+/* MOD: the World piece of that name read as the Japanese set's of the same name from now on (on), or as its own again
+   (off): game_assets_program_at's bytes there. 1, or 0 where either set has no such piece, or the Japanese one is
+   shorter */
+int game_assets_japanese_override(const char *world_piece, int on);
+int game_assets_japanese_sound_piece(const char *name, uint8_t *out, size_t length);
+int game_assets_japanese_override_at(const char *world_piece, uint32_t japanese_place, int on);
+
 #ifdef __cplusplus
 }
 #endif

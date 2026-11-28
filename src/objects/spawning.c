@@ -10,6 +10,7 @@
  *    tools/decompile.py, with the names of symbols.txt.
  */
 #include "game.h"
+#include "game/japanese.h"
 
 /* At a stage's start: points the spawns at the scene's spawn list, puts in the spawns already due, and
    runs the four object lists once. */
@@ -24,6 +25,8 @@ uint32_t start_stage_objects(uint32_t left_caller)
 	window_bank = 0x1Bu;
 	set_lines(window_bank);
 	spawn_next = mem_read16(spawn_list_places[(int8_t)((uint8_t)((uint32_t)scene << 1)) / 2]);
+	if (japanese_features != 0u)
+		japanese_spawns_start();    /* (MOD: the Japanese set's list for the scene, for its things to break open) */
 	spawn_stage_objects();
 	left_caller = run_enemies(left_caller);
 	run_list_1_objects(&ignored16, &left_caller);
@@ -141,6 +144,8 @@ void spawn_stage_objects(void)
 		OBJECT(spawned)->blocked = 0u;
 		spawn_next = spawn + 8u;
 	}
+	if (japanese_features != 0u)
+		japanese_spawns_due();    /* (MOD: and the Japanese set's things to break open the camera has reached) */
 }
 
 /* Takes a free object in the list a spawn's flags name (bits 2-3). */

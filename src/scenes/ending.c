@@ -10,6 +10,10 @@
  *    tools/decompile.py, with the names of symbols.txt.
  */
 #include "game.h"
+#include "game/japanese.h"
+
+#include <stdio.h>
+#include <stdlib.h>
 
 /* Runs the ending by the scene's state: the family, the staff roll and the last fade; after 192 frames a
    player's button skips it. */
@@ -703,6 +707,19 @@ void ending_setup(void)
 	clear_sprites();
 	clear_tile_layers();
 	reset_for_stage();
+	if (JAPANESE(GAME_ENDS))
+	{
+		/* MOD: the Japanese set's: nobody plays on after the ending (each character's lives and play status cleared),
+		   so the game is over: its scores into the ranking (game_finish's name entry), then the attract, where the
+		   World game goes round again from the first story */
+		for (uint16_t character = 0; character < 4u; character++)
+		{
+			mem_write16((uint16_t)(player_variables_ADDRESS + 8u * character), 0u);
+			mem_write8((uint16_t)(marge_play_status_ADDRESS + character), 0u);
+		}
+		if (getenv("SIMPSONS_JAPANESE_LOG"))
+			fprintf(stderr, "japanese: the game ends after the ending\n");
+	}
 	step_phase++;
 }
 
@@ -718,6 +735,8 @@ void ending_run(uint16_t u)
 	ending(u);
 	if (scene_running != 0u)
 		return;
+	if (JAPANESE(GAME_ENDS))
+		queue_sound(0x9200u);    /* (MOD: the Japanese set's sound 92 as the game ends) */
 	gauges_shown = 0u;
 	job = 0u;
 	queue_job(job);

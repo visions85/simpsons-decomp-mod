@@ -10,6 +10,7 @@
  *    tools/decompile.py, with the names of symbols.txt.
  */
 #include "game.h"
+#include "game/japanese.h"
 
 /* At each IRQ, unless the sprites are frozen: sets the step's sprite priority, then with the sprite RAM
    in view animates every object, moves them and their sprites and orders their sprites by depth. */
@@ -479,6 +480,15 @@ uint16_t draw_object(uint16_t object, uint16_t sprites)
 		window_bank = ANIMATION_SET(set_record)->bank;
 		set_lines(window_bank);
 		index = ANIMATION_SET(set_record)->index;
+	}
+	if (japanese_features != 0u && object >= OBJECT_ADDRESS(22) && object < OBJECT_ADDRESS(32)
+		&& (((uint8_t)OBJECT(object)->type >= 0xD5u && (uint8_t)OBJECT(object)->type <= 0xDCu)
+			|| ((uint8_t)OBJECT(object)->type == 0xE1u && kind == 0x9Eu && JAPANESE(ATOMIC_BOMBS))))
+	{
+		/* (MOD: the Japanese set's types D5 to DC, and a bomb of Smithers' gone off as that set's (kind 9E): their
+		   animations that set's, its bank mirrored, the same sets) */
+		window_bank |= 0x40u;
+		set_lines(window_bank);
 	}
 	frame_time_2 = OBJECT(object)->frame_time;
 	if (frame_time_2 == 0u)

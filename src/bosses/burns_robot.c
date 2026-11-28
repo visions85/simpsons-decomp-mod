@@ -10,6 +10,7 @@
  *    tools/decompile.py, with the names of symbols.txt.
  */
 #include "game.h"
+#include "game/japanese.h"
 
 /* Mr. Burns' robot (type EC): counts its timers up, takes the players' blows, runs its handler by its
    handler number (field 02), and while it walks turns round at walls. */
@@ -242,7 +243,21 @@ void burns_robot_run(uint16_t robot)
 	floor_cell = floor_at_scratch_offset(robot);
 	cell = (uint8_t)(floor_cell >> 8);
 	if ((int8_t)cell >= 0)
+	{
+		if (JAPANESE(BOSSES))
+		{
+			/* MOD: the Japanese set's: where its next step would take it within 79 of the screen's top, it turns
+			   back (its y speed and its walk's direction the other way) */
+			const int32_t place = (((int32_t)OBJECT(robot)->y << 8) | OBJECT(robot)->y_fraction) + OBJECT(robot)->y_speed;
+
+			if ((int16_t)(uint16_t)((uint16_t)(place >> 8) - camera_y) < 0x79)
+			{
+				OBJECT(robot)->y_speed = (int16_t)(0u - (uint16_t)OBJECT(robot)->y_speed);
+				OBJECT(robot)->burns_robot.walk_direction = (uint8_t)(0u - OBJECT(robot)->burns_robot.walk_direction);
+			}
+		}
 		return;
+	}
 	walk_direction_3 = OBJECT(robot)->burns_robot.walk_direction;
 	OBJECT(robot)->burns_robot.walk_direction = walk_direction_3 - 0x80u;
 	burns_robot_stop(robot);
@@ -547,7 +562,7 @@ void burns_robot_leave(uint16_t robot)
 	if ((animation_flags & 1u) != 0u)
 	{
 		points = OBJECT(robot)->points;
-		OBJECT(robot)->points = points | 0x81u;
+		OBJECT(robot)->points = points | (JAPANESE(SCORES) ? 0x8Au : 0x81u);    /* (MOD, JAPANESE SCORES: the Japanese set's points for it, an entry of its longer table) */
 		OBJECT(robot)->flags = 0u;
 	}
 }
@@ -971,7 +986,10 @@ void burns_robot_start_breaking(uint16_t robot)
 	burns_robot_set_look(robot, look);
 	command = 0x6E00u;
 	vector_queue_sound(command);
-	burns_robot_slow_down(robot);
+	if (JAPANESE(BOSSES))
+		japanese_burns_robot_slow_down(robot, 0x6Eu);    /* (MOD: the Japanese set's, by its sound's 6E: stopped) */
+	else
+		burns_robot_slow_down(robot);
 	step = OBJECT(robot)->burns_robot.step;
 	OBJECT(robot)->burns_robot.step = step + 1u;
 }
@@ -2193,7 +2211,16 @@ void burns_robot_walk_form_0(uint16_t robot)
 	}
 	burns_robot_aim_at_target(robot);
 	aim = OBJECT(robot)->burns_robot.aim;
-	OBJECT(robot)->burns_robot.walk_direction = aim;
+	if (JAPANESE(BOSSES) && aim != OBJECT(robot)->burns_robot.walk_direction)
+	{
+		/* (MOD: the Japanese set's turns toward its aim, 8 steps a frame) */
+		const uint8_t walk_direction = OBJECT(robot)->burns_robot.walk_direction;
+
+		OBJECT(robot)->burns_robot.walk_direction = (uint8_t)(walk_direction
+			+ (((uint8_t)(aim - walk_direction) >> 7) ? 0xF8u : 8u));
+	}
+	else
+		OBJECT(robot)->burns_robot.walk_direction = aim;
 	burns_robot_walk(robot);
 	animation_flags = OBJECT(robot)->animation_flags;
 	if ((animation_flags & 2u) != 0u)
@@ -2494,7 +2521,8 @@ void burns_robot_wind_up(uint16_t robot)
 	}
 	command = 0x7D00u;
 	vector_queue_sound(command);
-	OBJECT(robot)->flags |= 4u;
+	if (!JAPANESE(BOSSES))
+		OBJECT(robot)->flags |= 4u;    /* (MOD: the Japanese set's wind-up is not shielded) */
 	form_base = OBJECT(robot)->burns_robot.form_base;
 	form_extra = OBJECT(robot)->burns_robot.form_extra;
 	attack_choice = OBJECT(robot)->burns_robot.attack_choice;
@@ -2855,7 +2883,11 @@ void burns_robot_slow_down_step(uint16_t robot)
 {
 	uint8_t step = 0;
 
-	burns_robot_slow_down(robot);
+	if (JAPANESE(BOSSES))
+		japanese_burns_robot_slow_down(robot, (uint8_t)(OBJECT(robot)->burns_robot.step << 1));    /* (MOD: the Japanese
+			set's, by twice its step: at step 0 it keeps its speed) */
+	else
+		burns_robot_slow_down(robot);
 	step = OBJECT(robot)->burns_robot.step;
 	OBJECT(robot)->burns_robot.step = step + 1u;
 }
@@ -2955,7 +2987,7 @@ void burns_robot_part_attack_hold(uint16_t robot)
 	uint8_t animation_flags = 0, step = 0, attributes = 0;
 
 	animation_flags = OBJECT(robot)->animation_flags;
-	if ((animation_flags & 2u) == 0u)
+	if ((animation_flags & (JAPANESE(BOSSES) ? 1u : 2u)) == 0u)    /* (MOD: the Japanese set's bit 0) */
 		return;
 	OBJECT(robot)->flags &= ~4u;
 	list = 0u;
@@ -3083,7 +3115,10 @@ void burns_robot_lob_aim(uint16_t robot)
 	form_base_2 = OBJECT(robot)->burns_robot.form_base;
 	if (form_base_2 == 2u)
 	{
-		burns_robot_slow_down(robot);
+		if (JAPANESE(BOSSES))
+			japanese_burns_robot_slow_down(robot, form_base_2);    /* (MOD: the Japanese set's, by 2: a 16th) */
+		else
+			burns_robot_slow_down(robot);
 		return;
 	}
 	burns_robot_stop(robot);
@@ -3775,9 +3810,25 @@ void burns_robot_take_hit(uint16_t robot)
 	object = hit_by;
 	OBJECT(object)->behaviour = (OBJECT(object)->behaviour & 0xFFu) | 0x100u;
 	AT16(OBJECT(object)->hit_box, -1) = robot;
+	if (JAPANESE(BOSSES))
+	{
+		/* (MOD: the Japanese set's turns from its target and backs off, keeping to the floor) */
+		uint16_t d = vector_direction_to(robot, OBJECT(robot)->burns_robot.target_player);
+		uint32_t no_floor = 0;
+
+		OBJECT(robot)->burns_robot.target_heading = (uint8_t)(d >> 8);
+		OBJECT(robot)->burns_robot.walk_direction = (uint8_t)((d >> 8) - 0x80u);
+		burns_robot_walk(robot);
+		vector_floor_ahead(robot, &d, &no_floor);
+		if ((int8_t)(uint8_t)(d >> 8) < 0)
+		{
+			OBJECT(robot)->x_speed = 0u - OBJECT(robot)->x_speed;
+			OBJECT(robot)->y_speed = 0u - OBJECT(robot)->y_speed;
+		}
+	}
 	OBJECT(robot)->flags &= 0xBBu;
 	form_base = OBJECT(robot)->burns_robot.form_base;
-	if (form_base != 2u)
+	if (form_base != 2u && !JAPANESE(BOSSES))
 		burns_robot_stop(robot);
 	command = 0x6600u;
 	vector_queue_sound(command);
@@ -3795,6 +3846,11 @@ void burns_robot_take_hit(uint16_t robot)
 	hit_by_2 = OBJECT(robot)->hit_by;
 	shadow_player = OBJECT(hit_by_2)->shadow_player;
 	OBJECT(robot)->points = shadow_player & ~0xFu;
+	if (JAPANESE(BOSSES))
+	{
+		OBJECT(robot)->x_speed = 0;    /* (MOD: the Japanese set's stops it here) */
+		OBJECT(robot)->y_speed = 0;
+	}
 	OBJECT(robot)->flags &= 0xBFu;
 	form_base_3 = OBJECT(robot)->burns_robot.form_base;
 	form_extra_2 = OBJECT(robot)->burns_robot.form_extra;
@@ -3833,15 +3889,19 @@ void burns_robot_start_attack(uint16_t robot, uint16_t *p_object, uint32_t *p_ac
 		target = burns_robot_quick_attack_chances[(int8_t)((uint8_t)((uint32_t)(form_extra_2 + form_base_3) << 1)) / 2];
 		if (random_number < QUICK_ATTACK_CHANCE(target + ((int8_t)(player_count - 1u))))
 		{
-			vitality = OBJECT(robot)->vitality;
-			OBJECT(robot)->burns_robot.health_mark = vitality;
+			if (!JAPANESE(BOSSES))
+			{
+				vitality = OBJECT(robot)->vitality;
+				OBJECT(robot)->burns_robot.health_mark = vitality;
+			}
 			action_started = 1u;
 		}
 		else
 		{
 			health_mark = OBJECT(robot)->burns_robot.health_mark;
 			vitality_2 = OBJECT(robot)->vitality;
-			if ((uint8_t)(health_mark - vitality_2) > 0xCu)
+			if (!JAPANESE(BOSSES) && (uint8_t)(health_mark - vitality_2) > 0xCu)    /* (MOD: the Japanese set's
+				no longer attacks by the life lost since) */
 			{
 				vitality = OBJECT(robot)->vitality;
 				OBJECT(robot)->burns_robot.health_mark = vitality;
@@ -3879,7 +3939,8 @@ void burns_robot_stop(uint16_t self)
 {
 	OBJECT(self)->x_speed = 0;
 	OBJECT(self)->y_speed = 0;
-	OBJECT(self)->z_speed = 0;
+	if (!JAPANESE(BOSSES))
+		OBJECT(self)->z_speed = 0;    /* (MOD: the Japanese set's keeps it) */
 }
 
 /* Slows to a quarter of its x and y speeds. */
@@ -3985,6 +4046,8 @@ uint32_t burns_robot_lob_due(uint16_t robot)
 	form_base = OBJECT(robot)->burns_robot.form_base;
 	form_extra = OBJECT(robot)->burns_robot.form_extra;
 	lob_time = burns_robot_shot_times[((rank + form_base + form_extra) & 0x1Eu) / 2u];
+	if (JAPANESE(BOSSES))
+		lob_time = 0x480u;    /* (MOD: the Japanese set's, whatever the rank) */
 	lob_frames = OBJECT(robot)->burns_robot.lob_frames;
 	if ((int16_t)lob_time < (int16_t)lob_frames)
 	{

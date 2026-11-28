@@ -10,6 +10,7 @@
  *    tools/decompile.py, with the names of symbols.txt.
  */
 #include "game.h"
+#include "game/japanese.h"
 
 /* True when a player in play is in a state its class marks negative (down or hurt): the bosses taunt
    then */
@@ -452,13 +453,16 @@ uint16_t stage_boss_note_beater(uint16_t object)
 	return object_2;
 }
 
-/* Asks the score routine to award the beater one score step */
+uint8_t japanese_boss_points;
+
+/* Asks the score routine to award the beater one score step (MOD, JAPANESE SCORES: the Japanese set's step for the
+   boss, japanese_boss_points, which its caller sets as the Japanese one gives it in A) */
 void stage_boss_award_score(uint16_t object)
 {
 	uint8_t points = 0;
 
 	points = OBJECT(object)->points;
-	OBJECT(object)->points = points | 0x81u;
+	OBJECT(object)->points = JAPANESE(SCORES) ? (uint8_t)(japanese_boss_points | points | 0x80u) : points | 0x81u;
 }
 
 /* The first player in play within the ranges in the scratch words, in U, carry set if one is */

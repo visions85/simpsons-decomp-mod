@@ -10,6 +10,7 @@
  *    tools/decompile.py, with the names of symbols.txt.
  */
 #include "game.h"
+#include "game/japanese.h"
 
 /* Runs an F9 object by its state, removing it off the screen's left */
 void marge_cloud(uint16_t object)
@@ -415,6 +416,7 @@ void marge_cloud_vanish(uint16_t object)
 	if ((animation_flags & 1u) == 0u)
 		return;
 	OBJECT(object)->flags = 0u;
+	japanese_boss_points = 3;    /* (MOD: its points in the Japanese set, JAPANESE SCORES) */
 	stage_boss_award_score(object);
 }
 

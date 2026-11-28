@@ -183,8 +183,23 @@ static const uint8_t *kept_at(const kept_data *kept, uint32_t place)
 	return place < found->place + found->size ? found->data + (place - found->place) : NULL;
 }
 
+/* MOD (visions85's branch mod): the World pieces read as the Japanese set's of the same name (game_assets_japanese_override:
+   a few, while a feature that wants them is on) */
+#define OVERRIDES_MAX 64
+static struct
+{
+	uint32_t place, size;       /* (the World piece's) */
+	const uint8_t *japanese;    /* (its Japanese twin's bytes) */
+} g_overrides[OVERRIDES_MAX];
+static int g_override_count;
+
 const uint8_t *game_assets_program_at(uint32_t place)
 {
+	if (place >= GAME_PROGRAM_SIZE)
+		return game_assets_japanese_at(place - GAME_PROGRAM_SIZE);    /* (a mirrored bank: the Japanese set's data) */
+	for (int index = 0; index < g_override_count; index++)
+		if (place - g_overrides[index].place < g_overrides[index].size)
+			return g_overrides[index].japanese + (place - g_overrides[index].place);
 	return kept_at(&g_kept[GAME_ASSETS_PROGRAM], place);
 }
 
@@ -730,6 +745,8 @@ static void free_layout(layout *all)
 	memset(all, 0, sizeof(*all));
 }
 
+static layout g_world_layout;    /* (MOD: the World set's pieces, their names and places, as its last load read them) */
+
 static int by_name(const void *first, const void *second)
 {
 	return strcmp((*(piece *const *)first)->name, (*(piece *const *)second)->name);
@@ -1160,7 +1177,8 @@ static int program_section(void *data, piece *owner, writer *from, const char *f
 	return give(context->into, GAME_ASSETS_PROGRAM, owner->place, from->data, from->size);
 }
 
-static int read_program_data(const char *folder, const game_assets_memory *into)
+/* (MOD: 'kept', when given, keeps the layout read: the pieces' names and places, for game_assets_japanese_twin) */
+static int read_program_data(const char *folder, const game_assets_memory *into, layout *kept)
 {
 	layout pieces;
 	structures records;
@@ -1176,7 +1194,18 @@ static int read_program_data(const char *folder, const game_assets_memory *into)
 		context.into = into;
 		ok = read_sections(folder, "data", &pieces, &context, program_line, program_section);
 	}
-	free_layout(&pieces);
+	if (ok && kept)
+	{
+		free_layout(kept);
+		for (size_t index = 0; index < pieces.count; index++)
+		{
+			free(pieces.pieces[index].data);    /* (the names and the places alone) */
+			pieces.pieces[index].data = NULL;
+		}
+		*kept = pieces;
+	}
+	else
+		free_layout(&pieces);
 	free_structures(&records);
 	return ok;
 }
@@ -1420,9 +1449,12 @@ static int read_eeprom(const char *folder, const game_assets_memory *into)
 
 /* ---- all of them ---- */
 
+static char g_world_folder_kept[1024];
+
 const char *game_assets_load_into(const char *folder, const game_assets_memory into[GAME_ASSETS_REGIONS])
 {
 	g_problem[0] = 0;
+	snprintf(g_world_folder_kept, sizeof(g_world_folder_kept), "%s", folder);
 	for (int region = 0; region < GAME_ASSETS_REGIONS; region++)
 	{
 		if (!into[region].memory)
@@ -1438,13 +1470,263 @@ const char *game_assets_load_into(const char *folder, const game_assets_memory i
 	}
 	forget_kept(&g_kept[GAME_ASSETS_PROGRAM]);
 	forget_kept(&g_kept[GAME_ASSETS_SOUND]);
+	g_override_count = 0;
 	if (!read_sheets(folder, "tiles", GAME_ASSETS_TILES, 8, TILE_COLUMNS, TILE_BYTES, into)
 		|| !read_sheets(folder, "sprites", GAME_ASSETS_SPRITES, 16, SPRITE_COLUMNS, SPRITE_BYTES, into)
-		|| !read_samples(folder, into) || !read_program_data(folder, into) || !read_sound_data(folder, into)
+		|| !read_samples(folder, into) || !read_program_data(folder, into, &g_world_layout)
+		|| !read_sound_data(folder, into)
 		|| !read_eeprom(folder, into) || !order_kept(&g_kept[GAME_ASSETS_PROGRAM], "data")
 		|| !order_kept(&g_kept[GAME_ASSETS_SOUND], "sound_data"))
 		return g_problem[0] ? g_problem : "the assets do not load";
 	return NULL;
+}
+
+/* MOD (visions85's branch mod): the Japanese set's program data, read as the World set's is (its data/: layout.txt
+   and its sections) but kept apart, by its own places; both sets' layouts, for the pieces they have by the same name */
+static kept_data g_japanese;
+static int g_japanese_loaded;
+static layout g_japanese_layout;
+
+static char g_japanese_folder[1024];    /* (its folder, for the sprites' comparison) */
+#define g_world_folder g_world_folder_kept
+
+const char *game_assets_load_japanese(const char *folder)
+{
+	snprintf(g_japanese_folder, sizeof(g_japanese_folder), "%s", folder);
+	const game_assets_memory into[GAME_ASSETS_REGIONS] = { { NULL, NULL } };    /* (its pieces only, no region's image) */
+	const kept_data world = g_kept[GAME_ASSETS_PROGRAM];
+	int ok;
+
+	g_problem[0] = 0;
+	forget_kept(&g_japanese);
+	g_japanese_loaded = 0;
+	g_override_count = 0;
+	memset(&g_kept[GAME_ASSETS_PROGRAM], 0, sizeof(g_kept[GAME_ASSETS_PROGRAM]));
+	ok = read_program_data(folder, into, &g_japanese_layout)
+		&& order_kept(&g_kept[GAME_ASSETS_PROGRAM], "the Japanese set's data");
+	g_japanese = g_kept[GAME_ASSETS_PROGRAM];    /* (what was read: the World set's pieces back in their place) */
+	g_kept[GAME_ASSETS_PROGRAM] = world;
+	if (!ok)
+	{
+		forget_kept(&g_japanese);
+		return g_problem[0] ? g_problem : "the Japanese set's data does not load";
+	}
+	g_japanese_loaded = 1;
+	return NULL;
+}
+
+/* MOD: a piece of the Japanese set's sound data by its name (its folder's sound_data/other.txt or tables.txt, its
+   u8 lines), 'length' bytes of it: 1 when they are all there */
+int game_assets_japanese_sound_piece(const char *name, uint8_t *out, size_t length)
+{
+	static const char *const k_files[] = { "patches.txt", "other.txt", "tables.txt" };
+	char header[128];
+	size_t got = 0;
+
+	if (!g_japanese_loaded || !g_japanese_folder[0])
+		return 0;
+	snprintf(header, sizeof(header), "[%s]", name);
+	for (size_t file_index = 0; file_index < sizeof(k_files) / sizeof(k_files[0]) && got < length; file_index++)
+	{
+		char path[1200], line[512];
+		FILE *file;
+		int inside = 0;
+
+		snprintf(path, sizeof(path), "%s/sound_data/%s", g_japanese_folder, k_files[file_index]);
+		if (!(file = fopen(path, "r")))
+			continue;
+		while (got < length && fgets(line, sizeof(line), file))
+		{
+			if (line[0] == '[')
+			{
+				if (inside)
+					break;
+				inside = strncmp(line, header, strlen(header)) == 0
+					&& (line[strlen(header)] == ' ' || line[strlen(header)] == '\n' || line[strlen(header)] == '\r');
+				continue;
+			}
+			if (inside && strncmp(line, "u8 ", 3) == 0)
+			{
+				char *at = line + 3, *end;
+
+				for (unsigned long value = strtoul(at, &end, 16); end != at && got < length; value = strtoul(at, &end, 16))
+				{
+					out[got++] = (uint8_t)value;
+					at = end;
+				}
+			}
+		}
+		fclose(file);
+	}
+	return got == length;
+}
+
+const uint8_t *game_assets_japanese_at(uint32_t place)
+{
+	return kept_at(&g_japanese, place);
+}
+
+int game_assets_japanese_loaded(void)
+{
+	return g_japanese_loaded;
+}
+
+/* The piece of 'all' a place is in: the last one from there back (by_place), if it reaches it */
+static const piece *piece_at(const layout *all, uint32_t place)
+{
+	size_t low = 0, high = all->count;
+
+	while (low < high)
+	{
+		const size_t middle = (low + high) / 2;
+
+		if (all->by_place[middle]->place <= place)
+			low = middle + 1;
+		else
+			high = middle;
+	}
+	if (low == 0 || place >= all->by_place[low - 1]->place + all->by_place[low - 1]->length)
+		return NULL;
+	return all->by_place[low - 1];
+}
+
+int game_assets_japanese_override(const char *world_piece, int on)
+{
+	return game_assets_japanese_override_at(world_piece, 0u, on);
+}
+
+/* (the same, its Japanese bytes at 'japanese_place' of that set's program where not 0: a piece of another name there) */
+int game_assets_japanese_override_at(const char *world_piece, uint32_t japanese_place, int on)
+{
+	const piece *world = piece_named(&g_world_layout, world_piece), *japanese = NULL;
+	const uint8_t *bytes;
+	int found = -1;
+
+	if (!world)
+		return 0;
+	for (int index = 0; index < g_override_count && found < 0; index++)
+		if (g_overrides[index].place == world->place)
+			found = index;
+	if (!on)
+	{
+		if (found >= 0)
+			g_overrides[found] = g_overrides[--g_override_count];
+		return 1;
+	}
+	if (found >= 0)
+		return 1;
+	if (!g_japanese_loaded)
+		return 0;
+	if (!japanese_place)
+	{
+		if (!(japanese = piece_named(&g_japanese_layout, world_piece)) || japanese->length < world->length)
+			return 0;
+		japanese_place = japanese->place;
+	}
+	if (!(bytes = kept_at(&g_japanese, japanese_place))
+		|| kept_at(&g_japanese, japanese_place + world->length - 1u) != bytes + world->length - 1u
+		|| g_override_count >= OVERRIDES_MAX)    /* (its bytes one piece of that set's, all of them there) */
+		return 0;
+	g_overrides[g_override_count].place = world->place;
+	g_overrides[g_override_count].size = world->length;
+	g_overrides[g_override_count].japanese = bytes;
+	g_override_count++;
+	return 1;
+}
+
+/* (the sprite memory of the Japanese set's sheets beside the World set's: the bytes it gives that the World one does
+   not, or other) */
+static void japanese_sprite_differences(FILE *output, const char *japanese_folder)
+{
+	uint8_t *memory = calloc(GAME_SPRITES_SIZE, 1u), *given = calloc(GAME_SPRITES_SIZE, 1u);
+	uint8_t *world_given = calloc(GAME_SPRITES_SIZE, 1u), *world_memory = calloc(GAME_SPRITES_SIZE, 1u);
+	game_assets_memory japanese[GAME_ASSETS_REGIONS] = { { NULL, NULL } }, world[GAME_ASSETS_REGIONS] = { { NULL, NULL } };
+	uint32_t only_japanese = 0, other = 0, first = 0;
+
+	if (!memory || !given || !world_given || !world_memory)
+		return;
+	japanese[GAME_ASSETS_SPRITES].memory = memory;
+	japanese[GAME_ASSETS_SPRITES].given = given;
+	world[GAME_ASSETS_SPRITES].memory = world_memory;
+	world[GAME_ASSETS_SPRITES].given = world_given;
+	if (japanese_folder && read_sheets(japanese_folder, "sprites", GAME_ASSETS_SPRITES, 16, SPRITE_COLUMNS, SPRITE_BYTES,
+		japanese) && read_sheets(g_world_folder, "sprites", GAME_ASSETS_SPRITES, 16, SPRITE_COLUMNS, SPRITE_BYTES, world))
+		for (uint32_t at = 0; at < GAME_SPRITES_SIZE; at++)
+		{
+			if (given[at] && !world_given[at])
+			{
+				if (!only_japanese++)
+					first = at;
+			}
+			else if (given[at] && memory[at] != world_memory[at])
+				other++;
+		}
+	fprintf(output, "sprites: %u bytes only the Japanese sheets give (the first at %06X), %u other\n",
+		(unsigned)only_japanese, (unsigned)first, (unsigned)other);
+	free(memory);
+	free(given);
+	free(world_given);
+	free(world_memory);
+}
+
+void game_assets_japanese_differences(void *output_file)
+{
+	FILE *output = output_file;
+
+	japanese_sprite_differences(output, g_japanese_folder);
+
+	for (size_t index = 0; index < g_world_layout.count; index++)
+	{
+		const piece *world = &g_world_layout.pieces[index], *japanese;
+		const uint8_t *a, *b;
+
+		if (!g_japanese_loaded || !(japanese = piece_named(&g_japanese_layout, world->name)) || !world->length)
+			continue;
+		a = kept_at(&g_kept[GAME_ASSETS_PROGRAM], world->place);
+		b = kept_at(&g_japanese, japanese->place);
+		if (!a || !b)
+			continue;
+		if (japanese->length != world->length)
+		{
+			fprintf(output, "%-48s World %06X %5u  Japan %06X %5u  other lengths\n", world->name, (unsigned)world->place,
+				(unsigned)world->length, (unsigned)japanese->place, (unsigned)japanese->length);
+			continue;
+		}
+		if (kept_at(&g_kept[GAME_ASSETS_PROGRAM], world->place + world->length - 1u) != a + world->length - 1u
+			|| kept_at(&g_japanese, japanese->place + world->length - 1u) != b + world->length - 1u
+			|| !memcmp(a, b, world->length))
+			continue;
+		fprintf(output, "%-48s World %06X  Japan %06X %5u:", world->name, (unsigned)world->place, (unsigned)japanese->place,
+			(unsigned)world->length);
+		for (uint32_t at = 0; at < world->length; at++)
+			if (a[at] != b[at])
+				fprintf(output, " +%X %02X>%02X", (unsigned)at, a[at], b[at]);
+		fprintf(output, "\n");
+	}
+}
+
+int game_assets_japanese_place(const char *name, uint32_t *place, uint32_t *length)
+{
+	const piece *found;
+
+	if (!g_japanese_loaded || !(found = piece_named(&g_japanese_layout, name)))
+		return 0;
+	*place = found->place;
+	if (length)
+		*length = found->length;
+	return 1;
+}
+
+int game_assets_japanese_twin(uint32_t world_place, uint32_t *japanese_place)
+{
+	const piece *world, *japanese;
+
+	if (!g_japanese_loaded || !(world = piece_at(&g_world_layout, world_place))
+		|| !(japanese = piece_named(&g_japanese_layout, world->name))
+		|| world_place - world->place >= japanese->length)
+		return 0;
+	*japanese_place = japanese->place + (world_place - world->place);
+	return 1;
 }
 
 const char *game_assets_load(const char *folder)

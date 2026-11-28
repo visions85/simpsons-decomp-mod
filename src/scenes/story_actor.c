@@ -10,6 +10,7 @@
  *    tools/decompile.py, with the names of symbols.txt.
  */
 #include "game.h"
+#include "game/japanese.h"
 
 /* Runs a story actor: starts its script, walks it, and when its wait is over runs its operations */
 void story_actor_run(uint16_t *p_object, uint16_t *p_object_2)
@@ -204,6 +205,8 @@ void story_actor_run(uint16_t *p_object, uint16_t *p_object_2)
 		command = 0x4A00u;
 		vector_queue_sound(command);
 	}
+	if (JAPANESE(LIFE_BONUS) && object == OBJECT_ADDRESS(32))
+		japanese_vital_bonus(object);    /* (MOD: the Japanese set's count of the life left, its VITAL BONUS) */
 	halt_flags = OBJECT(object)->story_actor.script_flags;
 	if ((halt_flags & 4u) != 0u)
 	{
@@ -444,6 +447,8 @@ void story_actor_next_operation(uint16_t script, uint16_t *p_object, uint16_t *p
 	uint16_t operation_at = 0;
 
 	operation_at = script;
+	if (JAPANESE(LIFE_BONUS))
+		japanese_story_mark(object, operation_at);    /* (MOD: the Japanese set's operation 26 where it has it more) */
 	script = operation_at + 1u;
 	operation = mem_read8(operation_at);
 	if (operation == 0xFFu)
@@ -568,6 +573,15 @@ void story_actor_next_operation(uint16_t script, uint16_t *p_object, uint16_t *p
 			break;
 		case 74:
 			story_actor_stop(script, &object, &operations);
+			break;
+		case 76:
+			if (JAPANESE(LIFE_BONUS))
+			{
+				/* MOD: the Japanese set's operation 26 (story_actor_mark), in its own scripts read through a mirrored
+				   bank: the count marked, then the next operation */
+				OBJECT(object)->target_dx = (OBJECT(object)->target_dx & 0xFFu) | 0x100u;
+				story_actor_continue(script, &object, &operations);
+			}
 			break;
 		}
 	}

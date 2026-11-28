@@ -10,6 +10,7 @@
  *    tools/decompile.py, with the names of symbols.txt.
  */
 #include "game.h"
+#include "game/japanese.h"
 
 /* Runs stage 1's closing scene by its state: the police car comes in (Downtown). */
 void stage_1_end(uint16_t u)
@@ -4126,9 +4127,14 @@ uint16_t stage_6_end_effect(uint16_t u)
 	request = 0xEFFu;
 	u = vector_palette_request(u, request);
 	io_write16(scene_palette_effect, u);
-	command = 0xAB00u;
-	vector_queue_sound(command);
-	io_write16(scene_wait, 0x200u);
+	if (JAPANESE(LIFE_BONUS))
+		io_write16(scene_wait, 0x1B0u);    /* (MOD: the Japanese set's: its sound AB in its script 50 instead) */
+	else
+	{
+		command = 0xAB00u;
+		vector_queue_sound(command);
+		io_write16(scene_wait, 0x200u);
+	}
 	old_scene_state = io_read8(scene_state);
 	io_write8(scene_state, old_scene_state + 1u);
 	return u;
