@@ -9,7 +9,7 @@
  *
  *    license:BSD-3-Clause
  *    Usage: simpsons [--script FILE [--fast]] [--hashes FILE] [--video-hashes FILE] [--sound-hashes FILE] [--service]
- *                    [--assets FOLDER]
+ *                    [--assets FOLDER] [--japanese LIST --japanese-assets FOLDER]
  *
  *    The game (runtime/src/game.c and the program) runs as it is: this file only wraps it. When each frame is done
  *    the port reads the keyboard and the game controllers into the board's inputs for the next one, closes the
@@ -24,6 +24,9 @@
  *    --fast runs it without waiting for the frames' time. --hashes, --video-hashes and --sound-hashes write for
  *    each frame the hashes kref writes, so a run in the window compares with the reference frame by frame.
  *    --service holds the test switch all along (from the start: the board then resets its EEPROM).
+ *    MOD (visions85's branch mod): --japanese turns on the Japanese set's features (game/japanese.h: names separated
+ *    by commas, or all) from the power-on, with that set's assets from --japanese-assets (simpsons2pj's, as its own
+ *    decompilation extracts them), as the headless runner's do; the decompiled program only.
  *
  *    Controls (the cabinet has four players, each with a coin slot and a start button, which the factory settings
  *    leave unused: a coin and the attack button bring a player in; player 1 is Marge, 2 Homer, 3 Bart, 4 Lisa):
@@ -37,6 +40,10 @@
  *    B jumps, Back is the coin, Start the start button.
  */
 #include "game/game.h"
+#ifdef SIMPSONS_JAPANESE_FEATURES
+#include "game/assets.h"
+#include "game/japanese.h"
+#endif
 #include "simpsons/machine.h"
 #include "simpsons/program.h"
 #include "simpsons/script.h"
@@ -60,7 +67,7 @@
 #define FRAME_RATE_DENOMINATOR  (384u * 264u)
 
 #define USAGE "Usage: simpsons [--script FILE [--fast]] [--hashes FILE] [--video-hashes FILE] [--sound-hashes FILE]" \
-	" [--service] [--assets FOLDER]"
+	" [--service] [--assets FOLDER] [--japanese LIST --japanese-assets FOLDER]"
 
 static SDL_Window *window;
 static SDL_Renderer *renderer;
@@ -374,6 +381,10 @@ int main(int argc, char **argv)
 	const char *script_path = NULL;
 	bool service = false;
 	char message[1200];
+#ifdef SIMPSONS_JAPANESE_FEATURES
+	const char *japanese_list = NULL, *japanese_assets = NULL;    /* (MOD: --japanese, --japanese-assets) */
+	uint32_t japanese_wanted = 0u;
+#endif
 
 	for (int index = 1; index < argc; index++)
 	{
@@ -391,6 +402,12 @@ int main(int argc, char **argv)
 			service = true;
 		else if (strcmp(argv[index], "--assets") == 0 && index + 1 < argc)
 			assets = argv[++index];
+#ifdef SIMPSONS_JAPANESE_FEATURES
+		else if (strcmp(argv[index], "--japanese") == 0 && index + 1 < argc)
+			japanese_list = argv[++index];
+		else if (strcmp(argv[index], "--japanese-assets") == 0 && index + 1 < argc)
+			japanese_assets = argv[++index];
+#endif
 		else
 			fail(USAGE);
 	}
@@ -410,6 +427,27 @@ int main(int argc, char **argv)
 			fail(message);
 		}
 	}
+#ifdef SIMPSONS_JAPANESE_FEATURES
+	if (japanese_list)      /* (MOD: the Japanese set's features, by name, and that set's assets they read) */
+	{
+		const char *bad, *problem;
+		const uint32_t features = japanese_features_named(japanese_list, &bad);
+
+		if (bad)
+		{
+			snprintf(message, sizeof(message), "--japanese: no feature is named %s", bad);
+			fail(message);
+		}
+		if (features && !japanese_assets)
+			fail("--japanese needs the Japanese set's assets (--japanese-assets)");
+		if (japanese_assets && (problem = game_assets_load_japanese(japanese_assets)) != NULL)
+		{
+			snprintf(message, sizeof(message), "The Japanese set's assets in %s cannot be read: %s", japanese_assets, problem);
+			fail(message);
+		}
+		japanese_wanted = features;
+	}
+#endif
 	if (script_path)
 	{
 		char error[256];
@@ -444,6 +482,9 @@ int main(int argc, char **argv)
 			fail(message);
 		}
 	}
+#ifdef SIMPSONS_JAPANESE_FEATURES
+	japanese_features_set(japanese_wanted);    /* (MOD: after the reset, its tables loaded, some taken from that set) */
+#endif
 	service_held = service;
 	open_audio();
 	if (script)

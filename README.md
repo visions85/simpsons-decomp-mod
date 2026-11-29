@@ -43,20 +43,17 @@ picture, sound and state.
 2. The switches read the Japanese version's own tables, so they need its data too. Extract it with the Japanese
    decompilation, [visions85/simpsonsj-decomp](https://github.com/visions85/simpsonsj-decomp), from MAME's
    `simpsons2pj` set.
-3. Run the game with the switches you want, by name, separated by commas (`all` for every one). This plays the
-   first stage with every switch on and saves its 3000th frame as a picture in `build/frames`:
+3. Play with the switches you want, by name, separated by commas, or `all` for every one:
 
    ```bash
-   mkdir -p build/frames
+   build/bin/simpsons --japanese all --japanese-assets ../simpsonsj-decomp/assets
    ```
 
-   ```bash
-   build/bin/simpsons_game_headless --japanese all --japanese-assets ../simpsonsj-decomp/assets --script tests/controls/stage1.txt --video-dump 3000 --video-dir build/frames
-   ```
+   For example `--japanese scores,boxes,ending` turns on just those three. Without `--japanese` it is the World
+   game as it always was.
 
-For now the switches are taken by the headless runner, as above, and by ports that build the game into their
-own program (which turn them on with `japanese_features_set` before a game). The windowed `simpsons` plays the
-World game as it always has.
+The headless runner, `simpsons_game_headless`, takes the same two options. A port that builds the game into its
+own program turns the switches on with `japanese_features_set` before a game.
 
 ## Credits and licence
 
